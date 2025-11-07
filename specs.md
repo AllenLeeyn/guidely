@@ -57,9 +57,15 @@ guidely/
 │   │   └── security.py        # password hashing, session utils
 │   │
 │   ├── models/
-│   │   ├── records.py          # SQLAlchemy / Pydantic models
-│   │   ├── crud.py             # DB operations
-│   │   └── guidely_app.db      # SQLite DB file
+│   │   ├── chunk.py
+│   │   ├── conversation.py
+│   │   ├── db.py
+│   │   ├── file.py
+│   │   ├── question.py
+│   │   ├── session.py
+│   │   ├── user.py
+│   │   ├── guidely_api.sql    # SQLite schema
+│   │   └── guidely_api.db     # SQLite DB
 │   │
 │   ├── services/              # non-DB services
 │   │   └── embeddings.py       # vector DB + OpenAI calls

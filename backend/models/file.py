@@ -1,0 +1,155 @@
+from pydantic import BaseModel
+from typing import Optional, List
+from datetime import datetime
+from models.chunk import Chunk
+
+import sqlite3
+
+# --------------------------
+# Pydantic models
+# --------------------------
+class FileBase(BaseModel):
+    filename: str
+    user_id: int
+    format: Optional[str] = None
+    size: Optional[int] = None
+    status: str = 'pending'
+    error_message: Optional[str] = None
+    version: int = 1
+    is_valid: bool = True 
+
+
+class FileCreate(FileBase):
+    pass
+
+
+class File(FileBase):
+    id: int
+    upload_date: datetime
+
+
+class FileWithChunks(File):
+    chunks: List[Chunk] = []
+
+
+# --------------------------
+# DB Manager
+# --------------------------
+class FileDB:
+    def __init__(self, conn: sqlite3.Connection):
+        self.conn = conn
+        self.conn.row_factory = sqlite3.Row
+
+    # ---------- Create / Insert ----------
+    def insert_file(self, file: FileCreate) -> File:
+        cursor = self.conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO files (filename, user_id, format, size, status, error_message, version, is_valid)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                file.filename,
+                file.user_id,
+                file.format,
+                file.size,
+                file.status,
+                file.error_message,
+                file.version,
+                file.is_valid,
+            ),
+        )
+        self.conn.commit()
+        file_id = cursor.lastrowid
+        return self.select_file_by_id(file_id)
+
+    # ---------- Read / Select ----------
+    def select_file_by_id(self, file_id: int) -> Optional[File]:
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM files WHERE id=?", (file_id,))
+        row = cursor.fetchone()
+        if row:
+            return File(**dict(row))
+        return None
+
+    def select_files_by_user(self, user_id: int) -> List[File]:
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM files WHERE user_id=?", (user_id,))
+        rows = cursor.fetchall()
+        return [File(**dict(row)) for row in rows]
+
+    def select_files_by_status(self, status: str) -> List[File]:
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM files WHERE status=?", (status,))
+        rows = cursor.fetchall()
+        return [File(**dict(row)) for row in rows]
+
+    def select_file_with_chunks(self, file_id: int) -> Optional[FileWithChunks]:
+        cursor = self.conn.cursor()
+        cursor.execute(
+            """
+            SELECT *
+            FROM files_chunks
+            WHERE file_id = ?
+            ORDER BY chunk_index
+            """,
+            (file_id,),
+        )
+        rows = cursor.fetchall()
+        if not rows:
+            return None
+
+        # Base file info
+        first_row = dict(rows[0])
+        file_data = {
+            "id": first_row["file_id"],
+            "filename": first_row["filename"],
+            "user_id": first_row["user_id"],
+            "upload_date": first_row["upload_date"],
+            "status": first_row["file_status"],
+            "format": None,          # Optional, could be queried separately if needed
+            "size": None,            # Optional
+            "error_message": None,   # Optional
+            "version": first_row.get("version", 1),
+            "is_valid": bool(first_row.get("is_valid", 1))
+        }
+
+        file_with_chunks = FileWithChunks(**file_data)
+
+        # Build chunks
+        for row in rows:
+            chunk = Chunk(
+                id=row["chunk_id"],
+                file_id=row["file_id"],
+                chunk_index=row["chunk_index"],
+                text=row["chunk_text"],
+                size=row["chunk_size"],
+                page=row["page"],
+                header=row["header"],
+                paragraph_index=row["paragraph_index"],
+            )
+            file_with_chunks.chunks.append(chunk)
+
+        return file_with_chunks
+
+    # ---------- Update ----------
+    def update_file_status(self, file_id: int, status: str, error_message: Optional[str] = None) -> bool:
+        cursor = self.conn.cursor()
+        if error_message is not None:
+            cursor.execute(
+                "UPDATE files SET status=?, error_message=? WHERE id=?",
+                (status, error_message, file_id),
+            )
+        else:
+            cursor.execute(
+                "UPDATE files SET status=? WHERE id=?", (status, file_id)
+            )
+        self.conn.commit()
+        return cursor.rowcount > 0
+    
+    def update_file_validity(self, file_id: int, is_valid: bool) -> bool:
+        cursor = self.conn.cursor()
+        cursor.execute("UPDATE files SET is_valid=? WHERE id=?", (int(is_valid), file_id))
+        self.conn.commit()
+        return cursor.rowcount > 0
+
