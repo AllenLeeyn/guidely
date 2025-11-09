@@ -1,13 +1,16 @@
 from fastapi import FastAPI, Depends
+from pathlib import Path
 from models.db import DatabaseManager
 from models.user import UserCreate
 
 app = FastAPI(title="Guidely App")
 
-# Global variable to hold the database manager
+# Paths
 db_path = "guidely_api.db"
-db_manager = DatabaseManager(db_path)
-db_manager.initialize()
+schema_path = Path(__file__).parent / "models/guidely_api.sql"
+
+# Initialize DatabaseManager
+db_manager = DatabaseManager(db_path=db_path, schema_path=schema_path)
 
 # Add default admin user
 default_admin = UserCreate(

@@ -35,7 +35,7 @@
   - provide those chunks + question to LLM
   - Return the generated answer and reference sources (file names + optional snippet)
 
-
+## File Structure
 ```
 guidely/
 ├── frontend/

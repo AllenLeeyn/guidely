@@ -42,9 +42,7 @@ class UserDB:
         self.conn.row_factory = sqlite3.Row
 
     def insert_user(self, user: UserCreate) -> User:
-        print("Original password:", repr(user.password))  # show original password
         hashed_password = hash_password(user.password)
-        print("Hashed password:", hashed_password)  # show hashed password
         
         cursor = self.conn.cursor()
         cursor.execute(
