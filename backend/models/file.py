@@ -2,6 +2,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime
 from models.chunk import Chunk
+from models.utils import pydantic_from_row
 
 import sqlite3
 
@@ -69,20 +70,20 @@ class FileDB:
         cursor.execute("SELECT * FROM files WHERE id=?", (file_id,))
         row = cursor.fetchone()
         if row:
-            return File(**dict(row))
+            return pydantic_from_row(File, row)
         return None
 
     def select_files_by_user(self, user_id: int) -> List[File]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM files WHERE user_id=?", (user_id,))
         rows = cursor.fetchall()
-        return [File(**dict(row)) for row in rows]
+        return [pydantic_from_row(File, row) for row in rows]
 
     def select_files_by_status(self, status: str) -> List[File]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM files WHERE status=?", (status,))
         rows = cursor.fetchall()
-        return [File(**dict(row)) for row in rows]
+        return [pydantic_from_row(File, row) for row in rows]
 
     def select_file_with_chunks(self, file_id: int) -> Optional[FileWithChunks]:
         cursor = self.conn.cursor()
@@ -105,7 +106,7 @@ class FileDB:
             "id": first_row["file_id"],
             "filename": first_row["filename"],
             "user_id": first_row["user_id"],
-            "upload_date": first_row["upload_date"],
+            "upload_date": datetime.strptime(first_row['upload_date'], "%Y-%m-%d %H:%M:%S"),
             "status": first_row["file_status"],
             "format": None,          # Optional, could be queried separately if needed
             "size": None,            # Optional

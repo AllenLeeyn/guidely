@@ -1,8 +1,6 @@
 import pytest
-import sqlite3
-from pathlib import Path
 from models.user import UserCreate
-from backend.models.db import DatabaseManager
+from models.db import DatabaseManager
 
 # --------------------------
 # Fixtures

@@ -1,6 +1,7 @@
 from typing import Optional, List
 from datetime import datetime, timezone
 from pydantic import BaseModel
+from models.utils import pydantic_from_row
 
 import sqlite3
 
@@ -9,7 +10,7 @@ import sqlite3
 # --------------------------
 class SessionBase(BaseModel):
     user_id: int
-    session_id: str
+    id: str
     is_valid: bool = True
     expires_at: Optional[datetime] = None
 
@@ -37,18 +38,16 @@ class SessionDB:
             INSERT INTO sessions (id, user_id, is_valid, expires_at, started_at, last_activity)
             VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             """,
-            (session.session_id, session.user_id, int(session.is_valid), expires_at_str),
+            (session.id, session.user_id, int(session.is_valid), expires_at_str),
         )
         self.conn.commit()
-        return self.get_session_by_id(session.session_id)
+        return self.select_session_by_id(session.id)
 
     def select_session_by_id(self, session_id: str) -> Optional[Session]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM sessions WHERE id=?", (session_id,))
         row = cursor.fetchone()
-        if row:
-            return Session(**dict(row))
-        return None
+        return pydantic_from_row(Session, row) if row else None
     
     def validate_session(self, session: Session) -> bool:
         if not session.is_valid:
@@ -86,5 +85,5 @@ class SessionDB:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM sessions WHERE user_id=?", (user_id,))
         rows = cursor.fetchall()
-        return [Session(**dict(row)) for row in rows]
+        return [pydantic_from_row(Session, row) for row in rows]
 

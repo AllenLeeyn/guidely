@@ -59,3 +59,15 @@ class DatabaseManager:
         if self.connection:
             self.connection.close()
             self.connection = None
+            
+    @classmethod
+    def get(cls):
+        """
+        FastAPI dependency method to return the shared DatabaseManager instance.
+        Usage: db: DatabaseManager = Depends(DatabaseManager.get)
+        """
+        if cls._instance is None:
+            db_path = "guidely_api.db"
+            schema_path = Path(__file__).parent / "guidely_api.sql"
+            cls._instance = cls(db_path=db_path, schema_path=schema_path)
+        return cls._instance

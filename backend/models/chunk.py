@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional, List
+from models.utils import pydantic_from_row
 
 import sqlite3
 import hashlib
@@ -37,7 +38,7 @@ class ChunkDB:
         cursor.execute("SELECT * FROM chunks WHERE content_hash=?", (content_hash,))
         existing = cursor.fetchone()
         if existing:
-            return Chunk(**dict(existing))
+            return pydantic_from_row(Chunk, existing)
 
         cursor.execute(
             """
@@ -94,7 +95,7 @@ class ChunkDB:
                 )
                 existing = cursor.fetchone()
                 if existing:
-                    inserted_chunks.append(dict(existing))
+                    inserted_chunks.append(pydantic_from_row(Chunk, existing))
             else:
                 inserted_chunks.append(self.select_chunk_by_id(cursor.lastrowid))
 
@@ -106,24 +107,31 @@ class ChunkDB:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM chunks WHERE id=?", (chunk_id,))
         row = cursor.fetchone()
-        if row:
-            return Chunk(**dict(row))
-        return None
+        return pydantic_from_row(Chunk, row) if row else None
 
     def select_chunks_by_file(self, file_id: int) -> List[Chunk]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM chunks WHERE file_id=? ORDER BY chunk_index", (file_id,))
         rows = cursor.fetchall()
-        return [Chunk(**dict(row)) for row in rows]
+        return [pydantic_from_row(Chunk, row) for row in rows]
 
     # ---------- Update ----------
     def update_chunk_text(self, chunk_id: int, text: str) -> bool:
-        """Update the text of a chunk and recompute its content hash."""
-        content_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        new_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
         cursor = self.conn.cursor()
+
+        # Check if another chunk already has this content hash
+        cursor.execute(
+            "SELECT id FROM chunks WHERE content_hash=? AND id != ?",
+            (new_hash, chunk_id)
+        )
+        if cursor.fetchone():
+            # Duplicate content, cannot update
+            return False
+
         cursor.execute(
             "UPDATE chunks SET text=?, content_hash=? WHERE id=?",
-            (text, content_hash, chunk_id),
+            (text, new_hash, chunk_id)
         )
         self.conn.commit()
         return cursor.rowcount > 0

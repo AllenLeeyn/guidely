@@ -1,6 +1,7 @@
 from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime
+from models.utils import pydantic_from_row
 
 import sqlite3
 import hashlib
@@ -61,7 +62,7 @@ class QuestionDB:
         cursor.execute("SELECT * FROM questions WHERE content_hash=?", (content_hash,))
         row = cursor.fetchone()
         if row:
-            return Question(**dict(row))
+            return pydantic_from_row(Question, row)
 
         cursor.execute(
             """
@@ -95,7 +96,7 @@ class QuestionDB:
             )
             row = cursor.fetchone()
             if row:
-                inserted_chunks.append(QuestionChunk(**dict(row)))
+                inserted_chunks.append(pydantic_from_row(QuestionChunk, row))
         return inserted_chunks
 
     # ---------- Read / Select ----------
@@ -104,14 +105,14 @@ class QuestionDB:
         cursor.execute("SELECT * FROM questions WHERE id=?", (question_id,))
         row = cursor.fetchone()
         if row:
-            return Question(**dict(row))
+            return pydantic_from_row(Question, row)
         return None
 
     def select_questions_by_conversation(self, conversation_id: int) -> List[Question]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM questions WHERE conversation_id=? ORDER BY created_at", (conversation_id,))
         rows = cursor.fetchall()
-        return [Question(**dict(row)) for row in rows]
+        return [pydantic_from_row(Question, row) for row in rows]
 
     def select_question_with_chunks(self, question_id: int) -> Optional[QuestionWithChunks]:
         question = self.select_question_by_id(question_id)
@@ -120,8 +121,8 @@ class QuestionDB:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM question_chunks WHERE question_id=?", (question_id,))
         rows = cursor.fetchall()
-        chunks = [QuestionChunk(**dict(row)) for row in rows]
-        return QuestionWithChunks(**question.dict(), chunks=chunks)
+        chunks = [pydantic_from_row(QuestionChunk,row) for row in rows]
+        return QuestionWithChunks(**question.model_dump(), chunks=chunks)
 
     # ---------- Update ----------
     def update_question_answer(self, question_id: int, answer: str) -> bool:

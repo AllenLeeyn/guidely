@@ -2,6 +2,7 @@ from typing import Optional
 from datetime import datetime
 from pydantic import BaseModel, EmailStr
 from passlib.context import CryptContext
+from models.utils import pydantic_from_row
 
 import sqlite3
 
@@ -57,7 +58,7 @@ class UserDB:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM users WHERE id=?", (user_id,))
         row = cursor.fetchone()
-        return User(**dict(row)) if row else None
+        return pydantic_from_row(User, row) if row else None
 
     def update_last_login(self, user_id: int) -> None:
         cursor = self.conn.cursor()
@@ -74,8 +75,8 @@ class UserDB:
         if not row:
             return None
 
-        user_dict = dict(row)
-        if pwd_context.verify(password, user_dict["password_hash"]):
-            return User(**user_dict)
+        user = pydantic_from_row(User, row)
+        if pwd_context.verify(password, row["password_hash"]):
+            return user
         return None
 

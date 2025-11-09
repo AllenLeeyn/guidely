@@ -1,6 +1,7 @@
 from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime
+from models.utils import pydantic_from_row
 
 import sqlite3
 
@@ -54,7 +55,7 @@ class ConversationDB:
         cursor.execute("SELECT * FROM conversations WHERE id=?", (conversation_id,))
         row = cursor.fetchone()
         if row:
-            return Conversation(**dict(row))
+            return pydantic_from_row(Conversation, row)
         return None
 
     def select_conversations_by_user(self, user_id: int) -> List[Conversation]:
@@ -64,7 +65,7 @@ class ConversationDB:
             (user_id,)
         )
         rows = cursor.fetchall()
-        return [Conversation(**dict(row)) for row in rows]
+        return [pydantic_from_row(Conversation, row) for row in rows]
 
     # ---------- Update ----------
     def update_conversation_title(self, conversation_id: int, title: str) -> bool:
