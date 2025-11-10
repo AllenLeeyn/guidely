@@ -63,7 +63,7 @@ class SessionDB:
             (user_id,)
         )
         row = cursor.fetchone()
-        return Session(**dict(row)) if row else None
+        return pydantic_from_row(Session, row) if row else None
 
     def update_last_activity(self, session_id: str) -> None:
         cursor = self.conn.cursor()

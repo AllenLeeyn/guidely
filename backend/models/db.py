@@ -10,6 +10,8 @@ from models.file import FileDB
 
 
 class DatabaseManager:
+    _instance = None
+
     db_path: str
     schema_path: str
     connection: sqlite3.Connection
@@ -22,7 +24,7 @@ class DatabaseManager:
     def __init__(self, db_path: str, schema_path: str):
         self.db_path = db_path
         self.schema_path = Path(schema_path)
-        self.connection = sqlite3.connect(self.db_path)
+        self.connection = sqlite3.connect(self.db_path, check_same_thread=False)
         self.connection.row_factory = sqlite3.Row
 
         # Initialize DB modules
@@ -59,7 +61,7 @@ class DatabaseManager:
         if self.connection:
             self.connection.close()
             self.connection = None
-            
+
     @classmethod
     def get(cls):
         """

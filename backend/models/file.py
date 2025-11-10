@@ -65,6 +65,31 @@ class FileDB:
         return self.select_file_by_id(file_id)
 
     # ---------- Read / Select ----------
+    # In FileDB
+    def select_files(self, user_id: int = None, status: str = None) -> List[File]:
+        """
+        Select files optionally filtered by user_id and/or status.
+        If no filters are provided, returns all files.
+        """
+        cursor = self.conn.cursor()
+        query = "SELECT * FROM files"
+        params = []
+
+        conditions = []
+        if user_id is not None:
+            conditions.append("user_id = ?")
+            params.append(user_id)
+        if status is not None:
+            conditions.append("status = ?")
+            params.append(status)
+
+        if conditions:
+            query += " WHERE " + " AND ".join(conditions)
+
+        cursor.execute(query, params)
+        rows = cursor.fetchall()
+        return [pydantic_from_row(File, row) for row in rows]
+
     def select_file_by_id(self, file_id: int) -> Optional[File]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM files WHERE id=?", (file_id,))

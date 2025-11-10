@@ -92,6 +92,9 @@ class DatabaseManager:
     def _has_schema(self) -> bool:
     def initialize(self):
     def close(self):
+    
+    @classmethod
+    def get(cls):
 ```
 
 user.py

@@ -59,7 +59,19 @@ class UserDB:
         cursor.execute("SELECT * FROM users WHERE id=?", (user_id,))
         row = cursor.fetchone()
         return pydantic_from_row(User, row) if row else None
-
+    
+    def select_user_by_username_or_email(self, username: str, email: str) -> Optional[User]:
+        """
+        Fetch a user by username or email. Returns None if not found.
+        """
+        cursor = self.conn.cursor()
+        cursor.execute(
+            "SELECT * FROM users WHERE username=? OR email=?", 
+            (username, email)
+        )
+        row = cursor.fetchone()
+        return pydantic_from_row(User, row) if row else None
+    
     def update_last_login(self, user_id: int) -> None:
         cursor = self.conn.cursor()
         cursor.execute(
