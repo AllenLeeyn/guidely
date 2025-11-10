@@ -1,0 +1,165 @@
+/* index.css */
+
+body, html {
+  height: 100%;
+  margin: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background-color: #2b2b2b;
+  color: #ffffff;
+  background-image: radial-gradient(#444 1px, transparent 1px);
+  background-size: 20px 20px;
+  
+  /* changed from grid centering */
+  display: flex;
+  flex-direction: column;
+  align-items: center;       /* center horizontally only */
+  padding-top: 60px;         /* equal to .top-bar height */
+  box-sizing: border-box;     /* include padding in layout */
+}
+
+/* Login form styling */
+form {
+  background-color: #1f1f1f;
+  padding: 2.5rem;
+  border-radius: 10px;
+  box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Headings */
+form h2 {
+  text-align: center;
+  margin-bottom: 2rem;
+  color: #e0d7ff; /* pastel purple accent */
+}
+
+/* Link styling for forms */
+form p.link-text {
+  text-align: center;
+  margin-top: 1rem;
+  font-size: 0.9rem;
+  color: #c9a0ff; /* pastel purple for links */
+}
+
+form p.link-text a {
+  color: #c9a0ff;
+  text-decoration: none;
+  font-weight: bold;
+  transition: color 0.2s;
+}
+
+form p.link-text a:hover {
+  color: #b082ff; /* slightly brighter pastel on hover */
+  text-decoration: underline;
+}
+
+/* Labels */
+label {
+  margin-bottom: 0.3rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+/* Inputs */
+input {
+  width: 100%;
+  padding: 0.6rem;
+  margin-bottom: 1.2rem;
+  border: 1px solid #555;
+  border-radius: 5px;
+  background-color: #2b2b2b;
+  color: #ffffff;
+  font-size: 1rem;
+  transition: border 0.2s;
+}
+
+input:focus {
+  outline: none;
+  border: 1px solid #c9a0ff; /* pastel purple focus */
+}
+
+/* Submit button */
+button {
+  padding: 0.7rem;
+  border: none;
+  border-radius: 6px;
+  background-color: #c9a0ff; /* pastel purple */
+  color: #1f1f1f;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+button:hover {
+  background-color: #b082ff;
+}
+
+/* Loading state */
+button:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Error and warning messages */
+p.error {
+  color: #ff4d4f; /* red for errors */
+  font-size: 0.9rem;
+  margin-top: -0.8rem;
+  margin-bottom: 1rem;
+}
+
+p.warning {
+  color: #ffeb3b; /* yellow for warnings */
+  font-size: 0.9rem;
+  margin-top: -0.8rem;
+  margin-bottom: 1rem;
+}
+
+/* Links or secondary text (optional) */
+p.secondary {
+  text-align: center;
+  color: #c9a0ff;
+  font-size: 0.85rem;
+}
+
+/* Top Bar Styling */
+.top-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0; 
+  height: 60px;
+  background-color: #1f1f1f;   /* same dark theme */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.5rem;
+  border-bottom: 3px solid #c9a0ff; /* pastel purple accent line */
+  z-index: 1000;
+}
+/* Title (left side) */
+.top-bar h2 {
+  margin: 0;
+  color: #e0d7ff; /* pastel purple */
+  font-size: 1.3rem;
+}
+
+/* Logout button (right side) */
+.top-bar button {
+  background-color: #c9a0ff;
+  color: #1f1f1f;
+  font-weight: bold;
+  border: none;
+  padding: 0.6rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.top-bar button:hover {
+  background-color: #b082ff;
+}
