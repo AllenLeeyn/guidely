@@ -1,32 +1,24 @@
 from fastapi import FastAPI, Depends
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import RedirectResponse
 from pathlib import Path
 from models.db import DatabaseManager
-from models.user import UserCreate
+from routes import auth
+from routes import profile
 
 app = FastAPI(title="Guidely App")
 
 # Paths
 db_path = "guidely_api.db"
 schema_path = Path(__file__).parent / "models/guidely_api.sql"
+frontend_path = Path(__file__).parent.parent / "frontend" / "dist"
 
 # Initialize DatabaseManager
 db_manager = DatabaseManager(db_path=db_path, schema_path=schema_path)
 
-# Add default admin user
-default_admin = UserCreate(
-    username="admin",
-    email="admin@example.com",
-    password="admin123",
-    user_type="admin"
-)
+# Routers
+app.include_router(auth.router)
+app.include_router(profile.router)
 
-# Check if admin exists
-existing_admin = db_manager.userDB.select_user_by_id(1)
-if not existing_admin:
-    db_manager.userDB.insert_user(default_admin)
-    print("Default admin user created.")
-
-@app.get("/")
-async def root():
-    return {"message": "Guidely API is running!"}
-
+# Serve frontend static files
+app.mount("/", StaticFiles(directory=frontend_path, html=True), name="frontend")

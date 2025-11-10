@@ -1,6 +1,6 @@
 // pages/Signup.jsx
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { signupUser } from "../services/api";
 
 function Signup({ setUser }) {
@@ -67,6 +67,9 @@ function Signup({ setUser }) {
       <button type="submit" disabled={loading}>
         {loading ? "Signing up..." : "Sign Up"}
       </button>
+      <p className="link-text">
+        Have an account? <Link to="/login">log in here</Link>
+      </p>
     </form>
   );
 }
