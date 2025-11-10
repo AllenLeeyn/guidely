@@ -1,0 +1,181 @@
+from fastapi import APIRouter, Depends, HTTPException, status, Response, Cookie
+from datetime import datetime, timezone, timedelta
+from pydantic import BaseModel
+from datetime import datetime, timezone
+import secrets
+from models.db import DatabaseManager
+from models.session import SessionBase
+from models.user import UserCreate
+from routes.utils import get_current_user_optional
+
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+# ----------------------------
+# Pydantic Schemas
+# ----------------------------
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    user_id: int
+    username: str
+    email: str
+    user_type: str
+
+
+# ----------------------------
+# Login Route
+# ----------------------------
+@router.post("/login", response_model=LoginResponse)
+def login(
+    data: LoginRequest,
+    response: Response,
+    db: DatabaseManager = Depends(DatabaseManager.get),
+    current_user = Depends(get_current_user_optional)  # check session first
+):
+    """
+    Authenticate user and return a session token.
+    If a valid session exists, reuse it.
+    """
+    if current_user:
+        # Optional: reuse current session instead of creating a new one
+        return LoginResponse(
+            user_id=current_user.id,
+            username=current_user.username,
+            email=current_user.email,
+            user_type=current_user.user_type
+        )
+
+    # Otherwise, validate credentials
+    user = db.userDB.validate_user(data.username, data.password)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
+
+    # Invalidate last session if exists
+    last_session = db.sessionDB.select_user_last_session(user.id)
+    if last_session and last_session.is_valid:
+        db.sessionDB.invalidate_session(last_session.id)
+
+    # Create new session token
+    session_token = secrets.token_hex(32)
+    expires_at = datetime.now(timezone.utc) + timedelta(days=1)
+
+    session = SessionBase(
+        id=session_token,
+        user_id=user.id,
+        is_valid=True,
+        expires_at=expires_at,
+    )
+    db.sessionDB.insert_session(session)
+
+    response.set_cookie(
+        key="session_token",
+        value=session_token,
+        httponly=True,
+        secure=False,
+        samesite="lax",
+        max_age=86400,
+    )
+
+    return LoginResponse(
+        user_id=user.id,
+        username=user.username,
+        email=user.email,
+        user_type=user.user_type
+    )
+
+# ----------------------------
+# Logout Route
+# ----------------------------
+@router.post("/logout")
+def logout(response: Response, db: DatabaseManager = Depends(DatabaseManager.get), session_token: str = Cookie(None)):
+    """
+    Invalidate a session token (logout the user).
+    """
+    if not session_token:
+        raise HTTPException(status_code=400, detail="No session cookie found")
+
+    success = db.sessionDB.invalidate_session(session_token)
+    if not success:
+        raise HTTPException(status_code=404, detail="Session not found or already invalidated")
+
+    response.delete_cookie("session_token")
+    return {"message": "Logged out successfully"}
+
+
+@router.get("/check", response_model=LoginResponse)
+def check_session(current_user = Depends(get_current_user_optional)):
+    if not current_user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired session")
+
+    return LoginResponse(
+        user_id=current_user.id,
+        username=current_user.username,
+        email=current_user.email,
+        user_type=current_user.user_type
+    )
+    
+# ----------------------------
+# Signup Route (default user_type='user')
+# ----------------------------
+class SignupRequest(BaseModel):
+    username: str
+    email: str
+    password: str
+
+
+@router.post("/signup", response_model=LoginResponse)
+def signup(
+    data: SignupRequest,
+    response: Response,
+    db: DatabaseManager = Depends(DatabaseManager.get)
+):
+    """
+    Create a new user account (user_type='user') and log them in immediately.
+    """
+    # Check if username or email already exists
+    if db.userDB.select_user_by_username_or_email(data.username, data.email):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Username/ email exists")
+
+    # Insert new user (force user_type='user')
+    user_create = UserCreate(
+        username=data.username,
+        email=data.email,
+        password=data.password,
+        user_type="user"  # default user type
+    )
+    user = db.userDB.insert_user(user_create)
+
+    # Create session token
+    import secrets
+    from datetime import datetime, timezone, timedelta
+    session_token = secrets.token_hex(32)
+    expires_at = datetime.now(timezone.utc) + timedelta(days=1)
+
+    session = SessionBase(
+        id=session_token,
+        user_id=user.id,
+        is_valid=True,
+        expires_at=expires_at
+    )
+    db.sessionDB.insert_session(session)
+
+    # Set cookie
+    response.set_cookie(
+        key="session_token",
+        value=session_token,
+        httponly=True,
+        secure=False,
+        samesite="lax",
+        max_age=86400,
+    )
+
+    return LoginResponse(
+        user_id=user.id,
+        username=user.username,
+        email=user.email,
+        user_type=user.user_type
+    )
