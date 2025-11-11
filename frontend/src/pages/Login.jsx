@@ -29,7 +29,7 @@ function Login({ setUser }) {
 
   return (
     <form onSubmit={handleSubmit}>
-      <h2>Login</h2>
+      <h2>Welcome to GuideLY</h2>
       <div>
         <label>Username</label>
         <input

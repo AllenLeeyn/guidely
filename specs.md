@@ -49,9 +49,9 @@ guidely/
 ├── backend/
 │   ├── main.py
 │   ├── routes/
-│   │   ├── documents.py       # file upload / reindex routes
-│   │   ├── search.py          # Q&A / search routes
-│   │   └── auth.py            # login/logout routes
+│   │   ├── files.py
+│   │   ├── profile.py         
+│   │   └── auth.py
 │   ├── core/                  # app-wide settings, dependencies
 │   │   ├── config.py          # env vars, paths
 │   │   └── security.py        # password hashing, session utils
