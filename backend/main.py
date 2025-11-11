@@ -1,6 +1,6 @@
 from fastapi import FastAPI, Depends
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse
 from pathlib import Path
 from models.db import DatabaseManager
 from routes import auth
@@ -21,4 +21,10 @@ app.include_router(auth.router)
 app.include_router(profile.router)
 
 # Serve frontend static files
-app.mount("/", StaticFiles(directory=frontend_path, html=True), name="frontend")
+app.mount("/assets", StaticFiles(directory=frontend_path / "assets"), name="assets")
+
+# Catch-all for SPA
+@app.get("/{full_path:path}")
+async def catch_all(full_path: str):
+    return FileResponse(frontend_path / "index.html")
+
