@@ -5,6 +5,7 @@ from pathlib import Path
 from models.db import DatabaseManager
 from routes import auth
 from routes import profile
+from routes import files
 
 app = FastAPI(title="Guidely App")
 
@@ -19,6 +20,7 @@ db_manager = DatabaseManager(db_path=db_path, schema_path=schema_path)
 # Routers
 app.include_router(auth.router)
 app.include_router(profile.router)
+app.include_router(files.router)
 
 # Serve frontend static files
 app.mount("/assets", StaticFiles(directory=frontend_path / "assets"), name="assets")
