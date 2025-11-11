@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from typing import List
 from models.db import DatabaseManager
-from models.file import FileBase, File
+from models.file import File
 from models.conversation import ConversationDB, Conversation
 from routes.utils import get_current_user_optional
 from pydantic import BaseModel
@@ -15,7 +15,7 @@ class ProfileResponse(BaseModel):
     username: str
     email: str
     user_type: str
-    files: List[FileBase] = []
+    files: List[File] = []
     conversations: List[Conversation] = []
 
 # ----------------------------
@@ -40,10 +40,10 @@ def get_profile(
     if current_user.user_type == "admin":
         # Admin sees all files
         files: List[File] = db.fileDB.select_files()  # no filters -> all files
-        profile_data["files"] = files
+        profile_data["files"] = [file.model_dump(mode="json") for file in files]
     else:
         # Regular user sees their conversations
         conversations: List[Conversation] = db.conversationDB.select_conversations_by_user(current_user.id)
-        profile_data["conversations"] = conversations
+        profile_data["conversations"] = [conv.model_dump(mode="json") for conv in conversations]
 
     return profile_data

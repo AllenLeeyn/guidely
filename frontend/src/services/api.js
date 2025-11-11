@@ -56,52 +56,6 @@ export async function checkSession() {
 }
 
 // ----------------------------
-// Get Profile
-// ----------------------------
-export async function getProfile() {
-  const response = await fetch(`${API_URL}/profile`, {
-    method: "GET",
-    credentials: "include", // send cookies automatically
-  });
-
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({}));
-    throw new Error(err.detail || "Failed to fetch profile");
-  }
-
-  return response.json();
-}
-
-
-export async function getFiles() {
-  const response = await fetch(`${API_URL}/profile/files`, {
-    method: "GET",
-    credentials: "include",
-  });
-
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({}));
-    throw new Error(err.detail || "Failed to fetch files");
-  }
-
-  return response.json();
-}
-
-export async function getConversations() {
-  const response = await fetch(`${API_URL}/profile/conversations`, {
-    method: "GET",
-    credentials: "include",
-  });
-
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({}));
-    throw new Error(err.detail || "Failed to fetch conversations");
-  }
-
-  return response.json();
-}
-
-// ----------------------------
 // Signup
 // ----------------------------
 export async function signupUser({ username, email, password }) {
@@ -122,3 +76,40 @@ export async function signupUser({ username, email, password }) {
   return response.json(); // returns user info
 }
 
+// ----------------------------
+// Get Profile
+// ----------------------------
+export async function getProfile() {
+  const response = await fetch(`${API_URL}/profile`, {
+    method: "GET",
+    credentials: "include", // send cookies automatically
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to fetch profile");
+  }
+
+  return response.json();
+}
+
+// ----------------------------
+// File Upload
+// ----------------------------
+export async function uploadFile(file) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${API_URL}/file/upload`, {
+    method: "POST",
+    credentials: "include",
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || "File upload failed");
+  }
+
+  return response.json(); // returns uploaded file info
+}

@@ -42,12 +42,12 @@ class FileDB:
         self.conn.row_factory = sqlite3.Row
 
     # ---------- Create / Insert ----------
-    def insert_file(self, file: FileCreate) -> File:
+    def insert_file(self, file: FileCreate, path: str) -> File:
         cursor = self.conn.cursor()
         cursor.execute(
             """
-            INSERT INTO files (filename, user_id, format, size, status, error_message, version, is_valid)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO files (filename, user_id, format, size, status, error_message, version, is_valid, path)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 file.filename,
@@ -58,6 +58,7 @@ class FileDB:
                 file.error_message,
                 file.version,
                 file.is_valid,
+                path
             ),
         )
         self.conn.commit()
@@ -65,7 +66,6 @@ class FileDB:
         return self.select_file_by_id(file_id)
 
     # ---------- Read / Select ----------
-    # In FileDB
     def select_files(self, user_id: int = None, status: str = None) -> List[File]:
         """
         Select files optionally filtered by user_id and/or status.

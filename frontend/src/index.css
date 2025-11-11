@@ -1,5 +1,6 @@
-/* index.css */
-
+/* -----------------------------
+   Global Styles
+------------------------------ */
 body, html {
   height: 100%;
   margin: 0;
@@ -8,16 +9,62 @@ body, html {
   color: #ffffff;
   background-image: radial-gradient(#444 1px, transparent 1px);
   background-size: 20px 20px;
-  
-  /* changed from grid centering */
   display: flex;
   flex-direction: column;
   align-items: center;       /* center horizontally only */
   padding-top: 60px;         /* equal to .top-bar height */
   box-sizing: border-box;     /* include padding in layout */
+  scroll-behavior: smooth;
 }
 
-/* Login form styling */
+/* -----------------------------
+   Top Bar
+------------------------------ */
+.top-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0; 
+  height: 60px;
+  background-color: #1f1f1f;   /* same dark theme */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.5rem;
+  border-bottom: 3px solid #c9a0ff; /* pastel purple accent line */
+  z-index: 1000;
+}
+
+.top-bar h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: #e0d7ff;
+}
+
+.top-bar h2 {
+  margin: 0;
+  color: #e0d7ff; /* pastel purple */
+  font-size: 1.3rem;
+}
+
+.top-bar button {
+  background-color: #c9a0ff;
+  color: #1f1f1f;
+  font-weight: bold;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.top-bar button:hover {
+  background-color: #b082ff;
+}
+
+/* -----------------------------
+   Forms (Login / Upload)
+------------------------------ */
 form {
   background-color: #1f1f1f;
   padding: 2.5rem;
@@ -29,14 +76,79 @@ form {
   flex-direction: column;
 }
 
-/* Headings */
 form h2 {
   text-align: center;
   margin-bottom: 2rem;
   color: #e0d7ff; /* pastel purple accent */
 }
 
-/* Link styling for forms */
+label {
+  margin-bottom: 0.3rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 0.6rem;
+  margin-bottom: 1.2rem;
+  border: 1px solid #555;
+  border-radius: 5px;
+  background-color: #2b2b2b;
+  color: #ffffff;
+  font-size: 1rem;
+  transition: border 0.2s;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border: 1px solid #c9a0ff; /* pastel purple focus */
+}
+
+button {
+  padding: 0.7rem;
+  border: none;
+  border-radius: 6px;
+  background-color: #c9a0ff; /* pastel purple */
+  color: #1f1f1f;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+button:hover {
+  background-color: #b082ff;
+}
+
+button:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* -----------------------------
+   Feedback Messages
+------------------------------ */
+p.error {
+  color: #ff4d4f; /* red for errors */
+  font-size: 0.9rem;
+  margin-top: -0.8rem;
+  margin-bottom: 1rem;
+}
+
+p.warning {
+  color: #ffeb3b; /* yellow for warnings */
+  font-size: 0.9rem;
+  margin-top: -0.8rem;
+  margin-bottom: 1rem;
+}
+
+p.secondary {
+  text-align: center;
+  color: #c9a0ff;
+  font-size: 0.85rem;
+}
+
 form p.link-text {
   text-align: center;
   margin-top: 1rem;
@@ -56,110 +168,123 @@ form p.link-text a:hover {
   text-decoration: underline;
 }
 
-/* Labels */
-label {
-  margin-bottom: 0.3rem;
-  font-weight: 600;
-  color: #ffffff;
+/* -----------------------------
+   Lists / Content (ProfilePage)
+------------------------------ */
+.profile-content {
+  width: 60vw; /* default width */
+  max-width: 900px;
+  padding: 20px;
+  box-sizing: border-box;
+
+  display: flex;          /* enable flex layout */
+  flex-direction: column; /* stack children vertically */
+  gap: 1rem;              /* space between children */
 }
 
-/* Inputs */
-input {
+.profile-content form {
+  max-width: 100%;  /* override previous max-width */
   width: 100%;
+}
+
+.file-upload-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-direction: row;
+  flex-wrap: nowrap; /* prevent wrapping */
+  border-radius: 0px;
+  box-shadow: 0 0px 05px rgba(0,0,0,0.6);
+}
+
+.file-upload-form input[type="file"] {
+  flex-grow: 1;        /* take remaining space */
+  min-width: 0;        /* important to allow shrinking */
+}
+
+.file-upload-form input[type="file"]:focus {
+  outline: none;
+  border: 1px solid #c9a0ff;
+}
+
+.file-upload-form button {
   padding: 0.6rem;
   margin-bottom: 1.2rem;
-  border: 1px solid #555;
-  border-radius: 5px;
-  background-color: #2b2b2b;
-  color: #ffffff;
-  font-size: 1rem;
-  transition: border 0.2s;
+  flex-shrink: 0;   /* prevent shrinking */
 }
 
-input:focus {
-  outline: none;
-  border: 1px solid #c9a0ff; /* pastel purple focus */
-}
-
-/* Submit button */
-button {
-  padding: 0.7rem;
-  border: none;
-  border-radius: 6px;
-  background-color: #c9a0ff; /* pastel purple */
-  color: #1f1f1f;
-  font-size: 1rem;
-  font-weight: bold;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-button:hover {
+.file-upload-form button:hover {
   background-color: #b082ff;
 }
 
-/* Loading state */
-button:disabled {
+.file-upload-form button:disabled {
   opacity: 0.7;
   cursor: not-allowed;
 }
 
-/* Error and warning messages */
-p.error {
-  color: #ff4d4f; /* red for errors */
-  font-size: 0.9rem;
-  margin-top: -0.8rem;
-  margin-bottom: 1rem;
+/* Remove default list styling */
+.file-list {
+  list-style: none;
+  padding: 0;
+  margin-top: 10px;
 }
 
-p.warning {
-  color: #ffeb3b; /* yellow for warnings */
-  font-size: 0.9rem;
-  margin-top: -0.8rem;
-  margin-bottom: 1rem;
-}
-
-/* Links or secondary text (optional) */
-p.secondary {
-  text-align: center;
-  color: #c9a0ff;
-  font-size: 0.85rem;
-}
-
-/* Top Bar Styling */
-.top-bar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0; 
-  height: 60px;
-  background-color: #1f1f1f;   /* same dark theme */
+/* Each file item card */
+.file-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 1.5rem;
-  border-bottom: 3px solid #c9a0ff; /* pastel purple accent line */
-  z-index: 1000;
-}
-/* Title (left side) */
-.top-bar h2 {
-  margin: 0;
-  color: #e0d7ff; /* pastel purple */
-  font-size: 1.3rem;
-}
-
-/* Logout button (right side) */
-.top-bar button {
-  background-color: #c9a0ff;
-  color: #1f1f1f;
-  font-weight: bold;
-  border: none;
-  padding: 0.6rem 1rem;
+  padding: 10px 15px;
+  margin-bottom: 10px;
+  border: 1px solid #555;
   border-radius: 6px;
-  cursor: pointer;
+  background-color: #1f1f1f; 
   transition: background-color 0.2s ease;
 }
 
-.top-bar button:hover {
-  background-color: #b082ff;
+.file-item:hover {
+  background-color: #2b2b2b;
+  border-color: #c9a0ff; 
+}
+
+/* File info text */
+.file-info {
+  display: flex;
+  flex-direction: column;
+  color: #e0d7ff;
+}
+
+h3 {
+  margin-top: 2rem;
+  margin-bottom: 1rem;
+  color: #e0d7ff;
+}
+
+/* -----------------------------
+   Responsive
+------------------------------ */
+@media (max-width: 768px) {
+  .profile-content {
+    width: 80vw;
+  }
+}
+
+@media (max-width: 480px) {
+  form {
+    padding: 2rem 1.5rem;
+  }
+
+  .file-upload-form {
+    flex-direction: column;
+  }
+
+  .top-bar {
+    padding: 0 1rem;
+  }
+
+  ul li {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+  }
 }

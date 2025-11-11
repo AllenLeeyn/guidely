@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from "react";
-import { getProfile, getConversations, logoutUser } from "../services/api";
+import { getProfile, logoutUser, uploadFile } from "../services/api";
 import { useNavigate } from "react-router-dom";
 
 export default function ProfilePage({ user, setUser }) {
-  const [files, setFiles] = useState([]);
-  const [conversations, setConversations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const [conversations, setConversations] = useState([]);
+
+  const [files, setFiles] = useState([]);
+  const [selectedFile, setSelectedFile] = useState(null); 
+  const [uploading, setUploading] = useState(false);
 
   const navigate = useNavigate();
 
@@ -17,11 +21,9 @@ export default function ProfilePage({ user, setUser }) {
         setUser(currentUser);
 
         if (currentUser.user_type === "admin") {
-          //const allFiles = await getFiles(); // Fetch all files for admin
-          //setFiles(allFiles);
+          setFiles(currentUser.files || []);
         } else {
-          //const userConversations = await getConversations();
-          //setConversations(userConversations);
+          setConversations(currentUser.conversations || []);
         }
 
         setLoading(false);
@@ -44,6 +46,32 @@ export default function ProfilePage({ user, setUser }) {
     }
   };
 
+  const handleFileChange = (e) => {
+    setSelectedFile(e.target.files[0]);
+  };
+
+  const handleUpload = async (e) => {
+    e.preventDefault();
+    if (!selectedFile) return;
+
+    setUploading(true);
+    try {
+      const response = await uploadFile(selectedFile);
+      console.log("Uploaded:", response);
+      setSelectedFile(null);
+      setFiles(prev => [response, ...prev]);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleIndexFile = (file) => {
+    console.log("Indexing file:", file);
+    // TODO: call API to chunk, embed, and index the file
+  };
+
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error: {error}</p>;
   if (!user) return <p>Please log in</p>;
@@ -52,23 +80,40 @@ export default function ProfilePage({ user, setUser }) {
     <div>
       {/* Top Bar */}
       <div className="top-bar">
-        <h1>Guidely</h1>
+        <h1>GuideLY</h1>
         <div>
           <button onClick={handleLogout}>Logout</button>
         </div>
       </div>
 
       {/* Main Profile Content */}
-      <div style={{ padding: "20px" }}>
+      <div className="profile-content">
         <h2>Welcome, {user.username}</h2>
 
         {user.user_type === "admin" ? (
           <div>
             <h3>All Files in DB</h3>
-            <ul>
+            <form onSubmit={handleUpload} className="file-upload-form">
+              <input type="file" onChange={handleFileChange} />
+              <button type="submit" disabled={uploading}>
+                {uploading ? "Uploading..." : "Upload File"}
+              </button>
+            </form>
+
+            <ul className="file-list">
               {files.map((file) => (
-                <li key={file.id}>
-                  {file.filename} - {file.status} - User ID: {file.user_id}
+                <li key={file.id} className="file-item">
+                  <div className="file-info">
+                    <strong>{file.filename}</strong>
+                    Status: {file.status} | User ID: {file.user_id} | Upload:{" "}
+                    {new Date(file.upload_date).toLocaleString()}
+                  </div>
+                  <button
+                    className="file-index-btn"
+                    onClick={() => handleIndexFile(file)}
+                  >
+                    Index
+                  </button>
                 </li>
               ))}
             </ul>
