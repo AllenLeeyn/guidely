@@ -103,7 +103,15 @@ class FileDB:
         cursor.execute("SELECT * FROM files WHERE user_id=?", (user_id,))
         rows = cursor.fetchall()
         return [pydantic_from_row(File, row) for row in rows]
-
+    
+    def select_file_by_filename(self, filename: str) -> Optional[File]:
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM files WHERE filename=?", (filename,))
+        row = cursor.fetchone()
+        if row:
+            return pydantic_from_row(File, row)
+        return None
+    
     def select_files_by_status(self, status: str) -> List[File]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM files WHERE status=?", (status,))
@@ -179,3 +187,41 @@ class FileDB:
         self.conn.commit()
         return cursor.rowcount > 0
 
+    def update_file_metadata(
+        self,
+        file_id: int,
+        version: Optional[int] = None,
+        size: Optional[int] = None,
+        status: Optional[str] = None,
+        error_message: Optional[str] = None
+    ) -> bool:
+        """
+        Update file metadata fields: version, size, status, and error_message.
+        Only fields provided (not None) are updated.
+        Returns True if the update affected any row.
+        """
+        cursor = self.conn.cursor()
+        updates = []
+        values = []
+
+        if version is not None:
+            updates.append("version=?")
+            values.append(version)
+        if size is not None:
+            updates.append("size=?")
+            values.append(size)
+        if status is not None:
+            updates.append("status=?")
+            values.append(status)
+        if error_message is not None:
+            updates.append("error_message=?")
+            values.append(error_message)
+
+        if not updates:
+            return False  # nothing to update
+
+        values.append(file_id)
+        query = f"UPDATE files SET {', '.join(updates)} WHERE id=?"
+        cursor.execute(query, values)
+        self.conn.commit()
+        return cursor.rowcount > 0

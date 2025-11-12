@@ -280,3 +280,90 @@ class QuestionDB:
     def delete_question_chunks(self, question_id: int) -> bool:
     def delete_question(self, question_id: int) -> bool:
 ```
+
+#### **Chunking Strategy**
+**split a document’s text into logical, embedding-friendly chunks** using both **semantic structure** (headers, paragraphs, and pages) and **quantitative word limits**.
+
+1. Detect document structure such as:
+
+   * Headers (`H1`, `H2`, etc.)
+   * Paragraphs (`PR`)
+   * Page breaks (`PG`)
+2. Create chunks that:
+
+   * Contain **at least 500 words**, and
+   * Do **not exceed 1,000 words**.
+3. Always start a new chunk when encountering:
+
+   * A new top-level or second-level header (`H1`, `H2`)
+   * A new page marker
+
+#### **Annotation Rules**
+
+Use explicit bracketed markers to indicate document structure.
+The markers make the text human-readable and machine-parsable for later embedding.
+
+| Marker                       | Purpose           | Example                      |
+| ---------------------------- | ----------------- | ---------------------------- |
+| `[FILE: filename]`           | File start        | `[FILE: README.md]`          |
+| `[PG: n]` / `[PG_END]`       | Page start/end    | `[PG: 1]`                    |
+| `[H1: title]`, `[H2: title]` | Section headers   | `[H1: Introduction]`         |
+| `[CHUNK: n]` / `[CHUNK_END]` | Chunk boundaries  | `[CHUNK: 2]` … `[CHUNK_END]` |
+| `[PR: n]` / `[PR_END]`       | Paragraph markers | `[PR: 4]` … `[PR_END]`       |
+
+Each chunk should include:
+
+* Headers that apply to it
+* Paragraphs belonging to that header
+* The proper `[CHUNK]` start and end tags
+
+#### **Chunk Metadata**
+
+For each chunk, also produce a small JSON object containing:
+
+* The file name
+* Chunk index (`chunk_id`)
+* Page number
+* Headers in the chunk
+* Paragraph indices
+* Word count
+* The plain text (without markers)
+* The raw annotated text (with markers)
+
+#### **Example Output**
+
+```
+[FILE: README.md]
+[PG: 1]
+
+[CHUNK: 1]
+[H1: Introduction]
+[PR: 1]
+AI-driven document systems require structured embeddings for retrieval.
+[PR_END]
+[CHUNK_END]
+
+[CHUNK: 2]
+[H2: Chunking Strategy]
+[PR: 2]
+We split documents by logical sections and paragraphs.
+[PR_END]
+[CHUNK_END]
+
+[PG_END]
+```
+
+Example metadata for `[CHUNK: 2]`:
+
+```json
+{
+  "file": "README.md",
+  "chunk_id": 2,
+  "page": 1,
+  "headers": ["Chunking Strategy"],
+  "paragraphs": [2],
+  "word_count": 643,
+  "text": "We split documents by logical sections and paragraphs.",
+  "markers": "[H2: Chunking Strategy][PR:2]"
+}
+```

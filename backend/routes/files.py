@@ -3,15 +3,18 @@ from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pathlib import Path
 import shutil
+import re
 from datetime import datetime
 from models.db import DatabaseManager
 from models.file import FileCreate
-from routes.utils import get_current_user_optional
+from routes.utils import get_current_user_optional, sanitize_input
 
 router = APIRouter(prefix="/api/file", tags=["files"])
 
 UPLOAD_DIR = Path("uploaded_files")
 UPLOAD_DIR.mkdir(exist_ok=True)
+
+SUPPORTED_FORMATS = {".txt", ".md", ".pdf", ".docx", ".html"}
 
 @router.post("/upload")
 async def upload_file(
@@ -29,34 +32,56 @@ async def upload_file(
         raise HTTPException(status_code=403, detail="Forbidden: Admins only")
 
     try:
-        # 1. Ensure user folder exists
-        file_path = UPLOAD_DIR / file.filename
+        # 1. Check supported format
+        extension = Path(file.filename).suffix.lower()
+        if extension not in SUPPORTED_FORMATS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported file format '{extension}'. "
+                       f"Allowed formats: {', '.join(SUPPORTED_FORMATS)}"
+            )
+        
+        # 2. Sanitize filename
+        original_filename = Path(file.filename).name  # prevent path traversal
+        safe_filename = sanitize_input(original_filename)
+        safe_filename = re.sub(r"[^\w\-.]", "_", safe_filename)
+        file_path = UPLOAD_DIR / safe_filename
 
-        # 2. Save the uploaded file to disk
-        if file_path.exists():
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            new_name = f"{file_path.stem}_{timestamp}{file_path.suffix}"
-            file_path = UPLOAD_DIR / new_name
+        # 3. Check if file already exists in DB
+        existing_file = db.fileDB.select_file_by_filename(safe_filename)
 
+        # 4. Save file (overwrite if exists)
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
 
-        # 3. Collect file info
         size = file_path.stat().st_size
-        extension = Path(file.filename).suffix.lower().lstrip(".") if "." in file.filename else None
+        extension_clean = extension.lstrip(".")
 
-        # 4. Insert metadata into the DB
-        file_create = FileCreate(
-            filename=file.filename,
-            user_id=current_user.id,
-            format=extension,
-            size=size,
-            status="pending",
-            is_valid=True,
-        )
-        saved_file = db.fileDB.insert_file(file_create, str(file_path))
+        if existing_file:
+            # File exists: increment version, update size & status
+            new_version = (existing_file.version or 1) + 1
+            db.fileDB.update_file_metadata(
+                file_id=existing_file.id,
+                version=new_version,
+                size=size,
+                status="pending",
+                error_message=None
+            )
+            saved_file = db.fileDB.select_file_by_id(existing_file.id)
+        else:
+            # New file: insert metadata
+            file_create = FileCreate(
+                filename=safe_filename,
+                user_id=current_user.id,
+                format=extension_clean,
+                size=size,
+                status="pending",
+                is_valid=True,
+                version=1
+            )
+            saved_file = db.fileDB.insert_file(file_create, str(file_path))
 
-        # 5. Return response
+        # 7. Return response
         return JSONResponse({
             "id": saved_file.id,
             "filename": saved_file.filename,

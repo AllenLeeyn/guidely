@@ -6,8 +6,7 @@ import secrets
 from models.db import DatabaseManager
 from models.session import SessionBase
 from models.user import UserCreate
-from routes.utils import get_current_user_optional
-
+from routes.utils import get_current_user_optional, sanitize_input
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -49,8 +48,11 @@ def login(
             user_type=current_user.user_type
         )
 
+    # Sanitize username
+    username = sanitize_input(data.username)
+
     # Otherwise, validate credentials
-    user = db.userDB.validate_user(data.username, data.password)
+    user = db.userDB.validate_user(username, data.password)
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
 
@@ -62,7 +64,6 @@ def login(
     # Create new session token
     session_token = secrets.token_hex(32)
     expires_at = datetime.now(timezone.utc) + timedelta(days=1)
-
     session = SessionBase(
         id=session_token,
         user_id=user.id,
@@ -97,15 +98,15 @@ def logout(response: Response, db: DatabaseManager = Depends(DatabaseManager.get
     """
     if not session_token:
         raise HTTPException(status_code=400, detail="No session cookie found")
-
     success = db.sessionDB.invalidate_session(session_token)
     if not success:
         raise HTTPException(status_code=404, detail="Session not found or already invalidated")
-
     response.delete_cookie("session_token")
     return {"message": "Logged out successfully"}
 
-
+# ----------------------------
+# Check Session
+# ----------------------------
 @router.get("/check", response_model=LoginResponse)
 def check_session(current_user = Depends(get_current_user_optional)):
     if not current_user:
@@ -136,25 +137,25 @@ def signup(
     """
     Create a new user account (user_type='user') and log them in immediately.
     """
-    # Check if username or email already exists
-    if db.userDB.select_user_by_username_or_email(data.username, data.email):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Username/ email exists")
+    # Sanitize username and email
+    username = sanitize_input(data.username)
+    email = sanitize_input(data.email)
+    
+    if db.userDB.select_user_by_username_or_email(username, email):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Username/email exists")
 
     # Insert new user (force user_type='user')
     user_create = UserCreate(
-        username=data.username,
-        email=data.email,
+        username=username,
+        email=email,
         password=data.password,
         user_type="user"  # default user type
     )
     user = db.userDB.insert_user(user_create)
 
     # Create session token
-    import secrets
-    from datetime import datetime, timezone, timedelta
     session_token = secrets.token_hex(32)
     expires_at = datetime.now(timezone.utc) + timedelta(days=1)
-
     session = SessionBase(
         id=session_token,
         user_id=user.id,

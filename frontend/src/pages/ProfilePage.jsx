@@ -56,10 +56,12 @@ export default function ProfilePage({ user, setUser }) {
 
     setUploading(true);
     try {
-      const response = await uploadFile(selectedFile);
-      console.log("Uploaded:", response);
+      await uploadFile(selectedFile);
       setSelectedFile(null);
-      setFiles(prev => [response, ...prev]);
+      e.target.reset();
+      
+      const currentUser = await getProfile();
+      setFiles(currentUser.files || []);
     } catch (err) {
       console.error(err);
     } finally {

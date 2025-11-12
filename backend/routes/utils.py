@@ -2,6 +2,8 @@
 from datetime import datetime, timezone
 from fastapi import Cookie, Depends
 from models.db import DatabaseManager
+import re
+import html
 
 def get_current_user_optional(
     session_token: str = Cookie(None),
@@ -26,3 +28,21 @@ def get_current_user_optional(
 
     user = db.userDB.select_user_by_id(session.user_id)
     return user
+
+def sanitize_input(value: str) -> str:
+    """
+    Sanitize a user-provided string to prevent XSS and HTML/script abuse.
+    - Escapes HTML entities (e.g., <, >, &)
+    - Removes <script> tags and JavaScript event handlers
+    - Trims whitespace
+    """
+
+    if not isinstance(value, str):
+        return value  # leave non-strings untouched
+
+    sanitized = html.escape(value, quote=True)
+    sanitized = re.sub(r"<\s*script[^>]*>.*?<\s*/\s*script\s*>", "", sanitized, flags=re.IGNORECASE | re.DOTALL)
+    sanitized = re.sub(r'on\w+\s*=\s*["\'][^"\']*["\']', '', sanitized, flags=re.IGNORECASE)
+    sanitized = sanitized.strip()
+
+    return sanitized
