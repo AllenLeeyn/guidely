@@ -8,6 +8,7 @@ from datetime import datetime
 from models.db import DatabaseManager
 from models.file import FileCreate
 from routes.utils import get_current_user_optional, sanitize_input
+from services.annotation import annotate_file 
 
 router = APIRouter(prefix="/api/file", tags=["files"])
 
@@ -81,7 +82,19 @@ async def upload_file(
             )
             saved_file = db.fileDB.insert_file(file_create, str(file_path))
 
-        # 7. Return response
+        # 5. Annotate the file
+        try:
+            annotated_path = annotate_file(str(file_path))
+            print(f"Annotated file saved to: {annotated_path}")
+            # Optionally update DB with annotation info
+            db.fileDB.update_file_metadata(
+                file_id=saved_file.id,
+                status="annotated"
+            )
+        except Exception as e:
+            print(f"[WARNING] File annotation failed: {str(e)}")
+            
+        # 6. Return response
         return JSONResponse({
             "id": saved_file.id,
             "filename": saved_file.filename,
