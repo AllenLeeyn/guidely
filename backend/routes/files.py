@@ -9,6 +9,7 @@ from models.db import DatabaseManager
 from models.file import FileCreate
 from routes.utils import get_current_user_optional, sanitize_input
 from services.annotation import annotate_file 
+from services.chunking import chunk_annotated_text_file
 
 router = APIRouter(prefix="/api/file", tags=["files"])
 
@@ -16,6 +17,8 @@ UPLOAD_DIR = Path("uploaded_files")
 UPLOAD_DIR.mkdir(exist_ok=True)
 
 SUPPORTED_FORMATS = {".txt", ".md", ".pdf", ".docx", ".html"}
+
+ANNOTATED_DIR = Path("data")
 
 @router.post("/upload")
 async def upload_file(
@@ -106,3 +109,52 @@ async def upload_file(
     except Exception as e:
         print(f"[ERROR] File upload failed: {str(e)}")
         raise HTTPException(status_code=500, detail=f"File upload failed: {str(e)}")
+    
+@router.post("/index/{file_id}")
+async def index_file(
+    file_id: int,
+    db: DatabaseManager = Depends(DatabaseManager.get),
+    current_user = Depends(get_current_user_optional)
+):
+    """
+    Index a previously uploaded and annotated file.
+    (Step 1: Chunking only — embedding/indexing next)
+    """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Login required")
+
+    if current_user.user_type != "admin":
+        raise HTTPException(status_code=403, detail="Forbidden: Admins only")
+
+    # 1. Get file metadata from DB
+    file_record = db.fileDB.select_file_by_id(file_id)
+    if not file_record:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    # 2. Locate the annotated file
+    annotated_path = ANNOTATED_DIR / f"{Path(file_record.filename).stem}_annotated.txt"
+    if not annotated_path.exists():
+        raise HTTPException(status_code=404, detail="Annotated file not found")
+
+    # 3. Run chunking
+    try:
+        chunks = chunk_annotated_text_file(file_record.id, annotated_path)
+        db.chunkDB.delete_chunks_by_file_id(file_id)  # clear old chunks if reindexing
+        db.chunkDB.insert_chunks(chunks)
+    except Exception as e:
+        print(f"[ERROR] Chunking failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Chunking failed: {str(e)}")
+
+    # 4. Update file status
+    db.fileDB.update_file_metadata(
+        file_id=file_id,
+        status="indexed"
+    )
+
+    # 5. Return response
+    return JSONResponse({
+        "file_id": file_id,
+        "filename": file_record.filename,
+        "chunks_created": len(chunks),
+        "status": "indexed"
+    })

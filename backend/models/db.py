@@ -7,6 +7,7 @@ from models.session import SessionDB
 from models.conversation import ConversationDB
 from models.question import QuestionDB
 from models.file import FileDB
+from models.chunk import ChunkDB
 
 
 class DatabaseManager:
@@ -20,6 +21,7 @@ class DatabaseManager:
     conversationDB: ConversationDB
     questionDB: QuestionDB
     fileDB: FileDB
+    chunkDB: ChunkDB
 
     def __init__(self, db_path: str, schema_path: str):
         self.db_path = db_path
@@ -33,6 +35,7 @@ class DatabaseManager:
         self.conversationDB = ConversationDB(self.connection)
         self.questionDB = QuestionDB(self.connection)
         self.fileDB = FileDB(self.connection)
+        self.chunkDB = ChunkDB(self.connection)
 
         # Ensure DB schema exists
         if not self._has_schema():

@@ -46,15 +46,21 @@ guidely/
 │   │   ├── documents.py   # upload / reindex
 │   │   ├── search.py      # Q&A / search
 │   │   └── auth.py        # login / logout
+│   │
 │   ├── core/              # config + security
 │   │   ├── config.py
 │   │   └── security.py
+│   │
 │   ├── models/            # DB models + schema
 │   │   ├── *.py (chunk, file, question, user, etc.)
 │   │   ├── guidely_api.sql
 │   │   └── guidely_api.db
+│   │
 │   ├── services/
+│   │   └── chunking.db
+│   │   └── annotation.db
 │   │   └── embeddings.py  # vector + OpenAI
+│   │
 │   └── data/sample-docs/  # example txt files
 │
 ├── requirements.txt

@@ -113,3 +113,20 @@ export async function uploadFile(file) {
 
   return response.json(); // returns uploaded file info
 }
+
+// ----------------------------
+// File Indexing (Chunking + Embedding + Indexing)
+// ----------------------------
+export async function indexFile(fileId) {
+  const response = await fetch(`${API_URL}/file/index/${fileId}`, {
+    method: "POST",
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || "File indexing failed");
+  }
+
+  return response.json(); // returns chunking result
+}

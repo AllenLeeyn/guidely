@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { getProfile, logoutUser, uploadFile } from "../services/api";
+import { getProfile, logoutUser, uploadFile, indexFile } from "../services/api";
 import { useNavigate } from "react-router-dom";
 
 export default function ProfilePage({ user, setUser }) {
@@ -59,7 +59,7 @@ export default function ProfilePage({ user, setUser }) {
       await uploadFile(selectedFile);
       setSelectedFile(null);
       e.target.reset();
-      
+
       const currentUser = await getProfile();
       setFiles(currentUser.files || []);
     } catch (err) {
@@ -69,10 +69,32 @@ export default function ProfilePage({ user, setUser }) {
     }
   };
 
-  const handleIndexFile = (file) => {
-    console.log("Indexing file:", file);
-    // TODO: call API to chunk, embed, and index the file
+  const handleIndexFile = async (file) => {
+    try {
+      if (!file || !file.id) return;
+      console.log("Starting indexing for:", file.filename);
+
+      // Optional UI feedback
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === file.id ? { ...f, status: "indexing..." } : f
+        )
+      );
+
+      const result = await indexFile(file.id);
+      console.log("Indexing result:", result);
+
+      alert(`File indexed successfully: ${result.chunks_created} chunks created`);
+
+      // Refresh user file list
+      const currentUser = await getProfile();
+      setFiles(currentUser.files || []);
+    } catch (err) {
+      console.error("Indexing failed:", err);
+      alert(`Indexing failed: ${err.message}`);
+    }
   };
+
 
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error: {error}</p>;
@@ -113,8 +135,9 @@ export default function ProfilePage({ user, setUser }) {
                   <button
                     className="file-index-btn"
                     onClick={() => handleIndexFile(file)}
+                    disabled={file.status === "indexing" || file.status === "embedded"}
                   >
-                    Index
+                    {file.status === "indexing" ? "Indexing..." : "Index"}
                   </button>
                 </li>
               ))}
