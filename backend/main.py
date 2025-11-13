@@ -2,7 +2,10 @@ from fastapi import FastAPI, Depends
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pathlib import Path
+
 from models.db import DatabaseManager
+from services.faiss import FaissManager
+
 from routes import auth
 from routes import profile
 from routes import files
@@ -16,6 +19,9 @@ frontend_path = Path(__file__).parent.parent / "frontend" / "dist"
 
 # Initialize DatabaseManager
 db_manager = DatabaseManager(db_path=db_path, schema_path=schema_path)
+
+# Initialize FaissManager
+faiss_manager = FaissManager(db=db_manager, embedding_dim=1536)
 
 # Routers
 app.include_router(auth.router)
