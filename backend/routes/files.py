@@ -9,7 +9,8 @@ import re
 
 from models.db import DatabaseManager
 from models.file import FileCreate
-from routes.utils import get_current_user_optional, sanitize_input, require_admin, get_file_or_404
+from models.user import User
+from routes.utils import get_current_user, sanitize_input, require_admin, get_file_or_404
 from services.annotation import annotate_file 
 from services.chunking import chunk_annotated_text_file
 from services.faiss import FaissManager 
@@ -27,7 +28,7 @@ ANNOTATED_DIR = Path("data")
 async def upload_file(
     file: UploadFile = File(...),
     db: DatabaseManager = Depends(DatabaseManager.get),
-    current_user = Depends(get_current_user_optional)
+    current_user: User = Depends(get_current_user)
 ):
     """
     Upload a file, save to disk, and insert metadata in DB.
@@ -94,6 +95,11 @@ async def upload_file(
                 status="annotated"
             )
         except Exception as e:
+            db.fileDB.update_file_metadata(
+                file_id=saved_file.id,
+                status="failed",
+                error_message=str(e)
+            )
             print(f"[WARNING] File annotation failed: {str(e)}")
             
         # 6. Return response
@@ -114,7 +120,7 @@ async def index_file(
     file_id: int,
     db: DatabaseManager = Depends(DatabaseManager.get),
     faiss: FaissManager = Depends(FaissManager.get),
-    current_user = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     file_record: FileCreate = Depends(get_file_or_404)
 ):
     """
@@ -162,7 +168,7 @@ async def index_file(
 async def get_annotated_file_content(
     file_id: int,
     db: DatabaseManager = Depends(DatabaseManager.get),
-    current_user = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     file_record: FileCreate = Depends(get_file_or_404)
 ):
     """
@@ -196,7 +202,7 @@ async def save_edited_file_content(
     file_id: int,
     data: EditedFileContent,
     db: DatabaseManager = Depends(DatabaseManager.get),
-    current_user = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     file_record: FileCreate = Depends(get_file_or_404)
 ):
     """

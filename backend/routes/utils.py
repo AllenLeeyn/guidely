@@ -5,31 +5,57 @@ import re
 import html
 
 from models.db import DatabaseManager
+from models.user import User
 from models.file import FileCreate
+
+def _get_user_from_session(
+    session_token: str | None,
+    db: DatabaseManager,
+    optional: bool = False
+) -> User | None:
+    """
+    Helper to fetch a user from a session token.
+    
+    - If optional=True: return None if no session or invalid/expired.
+    - If optional=False: raise 401 if session missing/invalid/expired.
+    """
+    if not session_token:
+        if optional:
+            return None
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    session = db.sessionDB.select_session_by_id(session_token)
+    if not session or not session.is_valid:
+        if optional:
+            return None
+        raise HTTPException(status_code=401, detail="Invalid session")
+
+    now = datetime.now(timezone.utc)
+    if session.expires_at < now:
+        db.sessionDB.invalidate_session(session.id)
+        if optional:
+            return None
+        raise HTTPException(status_code=401, detail="Session expired")
+
+    user = db.userDB.select_user_by_id(session.user_id)
+    if not user:
+        if optional:
+            return None
+        raise HTTPException(status_code=401, detail="User not found")
+
+    return user
+
+def get_current_user(
+    session_token: str = Cookie(None),
+    db: DatabaseManager = Depends(DatabaseManager.get)
+) -> User:
+    return _get_user_from_session(session_token, db, optional=False)
 
 def get_current_user_optional(
     session_token: str = Cookie(None),
     db: DatabaseManager = Depends(DatabaseManager.get)
-):
-    """
-    Return the user associated with a session token, or None if invalid/expired/missing.
-    If the session is expired, mark it as invalid.
-    """
-    if not session_token:
-        return None
-
-    session = db.sessionDB.select_session_by_id(session_token)  # Use method to fetch by token
-    if not session or not session.is_valid:
-        return None
-
-    now = datetime.now(timezone.utc)
-    if session.expires_at < now:
-        # Invalidate expired session
-        db.sessionDB.invalidate_session(session.id)
-        return None
-
-    user = db.userDB.select_user_by_id(session.user_id)
-    return user
+) -> User | None:
+    return _get_user_from_session(session_token, db, optional=True)
 
 def sanitize_input(value: str) -> str:
     """

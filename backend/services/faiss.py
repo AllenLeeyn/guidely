@@ -13,6 +13,7 @@ DATA_DIR = Path(__file__).parent.parent / "data"
 
 class FaissManager:
     _instance: "FaissManager | None" = None
+    DISTANCE_THRESHOLD = 1.0
 
     def __init__(
         self,
@@ -167,7 +168,8 @@ class FaissManager:
                 if chunk is None:
                     continue  # Safety check
 
-                results.append((float(dist), chunk))
+                if dist <= self.DISTANCE_THRESHOLD:
+                    results.append((float(dist), chunk))
 
         # Sort by ascending distance
         results.sort(key=lambda x: x[0])

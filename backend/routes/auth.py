@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 import secrets
 from models.db import DatabaseManager
 from models.session import SessionBase
-from models.user import UserCreate
-from routes.utils import get_current_user_optional, sanitize_input
+from models.user import UserCreate, User
+from routes.utils import get_current_user, get_current_user_optional, sanitize_input
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -33,7 +33,7 @@ def login(
     data: LoginRequest,
     response: Response,
     db: DatabaseManager = Depends(DatabaseManager.get),
-    current_user = Depends(get_current_user_optional)  # check session first
+    current_user: User = Depends(get_current_user_optional)  # check session first
 ):
     """
     Authenticate user and return a session token.
@@ -92,7 +92,11 @@ def login(
 # Logout Route
 # ----------------------------
 @router.post("/logout")
-def logout(response: Response, db: DatabaseManager = Depends(DatabaseManager.get), session_token: str = Cookie(None)):
+def logout(
+    response: Response,
+    db: DatabaseManager = Depends(DatabaseManager.get),
+    session_token: str = Cookie(None)
+):
     """
     Invalidate a session token (logout the user).
     """
@@ -108,7 +112,7 @@ def logout(response: Response, db: DatabaseManager = Depends(DatabaseManager.get
 # Check Session
 # ----------------------------
 @router.get("/check", response_model=LoginResponse)
-def check_session(current_user = Depends(get_current_user_optional)):
+def check_session(current_user = Depends(get_current_user)):
     if not current_user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired session")
 

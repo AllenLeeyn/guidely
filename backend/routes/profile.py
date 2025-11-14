@@ -2,8 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from typing import List
 from models.db import DatabaseManager
 from models.file import File
-from models.conversation import ConversationDB, Conversation
-from routes.utils import get_current_user_optional
+from models.user import User
+from models.conversation import Conversation
+from routes.utils import get_current_user
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
@@ -23,7 +24,7 @@ class ProfileResponse(BaseModel):
 # ----------------------------
 @router.get("", response_model=ProfileResponse)
 def get_profile(
-    current_user = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: DatabaseManager = Depends(DatabaseManager.get)
 ):
     if not current_user:
