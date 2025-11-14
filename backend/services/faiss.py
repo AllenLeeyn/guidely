@@ -82,6 +82,7 @@ class FaissManager:
             # Use IndexIDMap to allow specifying custom IDs
             index = faiss.IndexIDMap(faiss.IndexFlatL2(self.embedding_dim))
         self.indexes[source_name] = index
+        print(f"Initialized new FAISS index for source: '{source_name}' (Vectors: {index.ntotal})")
         return index
 
     def load_all_indexes(self):

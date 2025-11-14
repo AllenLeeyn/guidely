@@ -130,3 +130,41 @@ export async function indexFile(fileId) {
 
   return response.json(); // returns chunking result
 }
+
+// ----------------------------
+// Get Annotated File Content for Editing
+// ----------------------------
+export async function getAnnotatedFileContent(fileId) {
+  const response = await fetch(`${API_URL}/file/edit/${fileId}`, {
+    method: "GET",
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to fetch annotated file");
+  }
+
+  return response.json(); // returns { file_id, filename, content }
+}
+
+// ----------------------------
+// Save Edited File Content
+// ----------------------------
+export async function saveEditedFileContent(fileId, editedContent) {
+  const response = await fetch(`${API_URL}/file/edit/${fileId}`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ content: editedContent }),
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to save edited file");
+  }
+
+  return response.json(); // returns { file_id, filename, status, version, message }
+}

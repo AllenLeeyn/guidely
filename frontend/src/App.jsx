@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import Login from "./pages/login";
+import Login from "./pages/Login";
 import Signup from "./pages/Signup";
-import ProfilePage from "./pages/ProfilePage"; // We'll create this page
+import ProfilePage from "./pages/Profile";
+import EditFile from "./pages/EditFile";
 import { checkSession } from "./services/api";
 
 function App() {
@@ -39,6 +40,10 @@ function App() {
       <Route 
         path="/profile" 
         element={user ? <ProfilePage user={user} setUser={setUser} /> : <Navigate to="/login" />} 
+      />
+      <Route 
+        path="/edit-file/:fileId" 
+        element={user ? <EditFile user={user} setUser={setUser} /> : <Navigate to="/login" />} 
       />
       <Route path="*" element={<Navigate to={user ? "/profile" : "/login"} />} />
     </Routes>

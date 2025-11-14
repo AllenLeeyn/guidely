@@ -1,9 +1,11 @@
 # utils.py
 from datetime import datetime, timezone
-from fastapi import Cookie, Depends
-from models.db import DatabaseManager
+from fastapi import Cookie, Depends, HTTPException, Path
 import re
 import html
+
+from models.db import DatabaseManager
+from models.file import FileCreate
 
 def get_current_user_optional(
     session_token: str = Cookie(None),
@@ -46,3 +48,26 @@ def sanitize_input(value: str) -> str:
     sanitized = sanitized.strip()
 
     return sanitized
+
+def require_admin(current_user):
+    """
+    Raise HTTPException if user is not logged in or not an admin.
+    """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Login required")
+    if current_user.user_type != "admin":
+        raise HTTPException(status_code=403, detail="Forbidden: Admins only")
+    return current_user
+
+
+def get_file_or_404(
+    file_id: int = Path(..., description="ID of the file"),
+    db: DatabaseManager = Depends(DatabaseManager.get)
+) -> FileCreate:
+    """
+    Fetch file metadata by ID or raise 404.
+    """
+    file_record = db.fileDB.select_file_by_id(file_id)
+    if not file_record:
+        raise HTTPException(status_code=404, detail="File not found")
+    return file_record

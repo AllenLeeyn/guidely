@@ -2,14 +2,17 @@
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pathlib import Path
+from pydantic import BaseModel
+from datetime import datetime
 import shutil
 import re
-from datetime import datetime
+
 from models.db import DatabaseManager
 from models.file import FileCreate
-from routes.utils import get_current_user_optional, sanitize_input
+from routes.utils import get_current_user_optional, sanitize_input, require_admin, get_file_or_404
 from services.annotation import annotate_file 
 from services.chunking import chunk_annotated_text_file
+from services.faiss import FaissManager 
 
 router = APIRouter(prefix="/api/file", tags=["files"])
 
@@ -29,11 +32,7 @@ async def upload_file(
     """
     Upload a file, save to disk, and insert metadata in DB.
     """
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Login required")
-
-    if current_user.user_type != "admin":
-        raise HTTPException(status_code=403, detail="Forbidden: Admins only")
+    require_admin(current_user)
 
     try:
         # 1. Check supported format
@@ -114,33 +113,33 @@ async def upload_file(
 async def index_file(
     file_id: int,
     db: DatabaseManager = Depends(DatabaseManager.get),
-    current_user = Depends(get_current_user_optional)
+    faiss: FaissManager = Depends(FaissManager.get),
+    current_user = Depends(get_current_user_optional),
+    file_record: FileCreate = Depends(get_file_or_404)
 ):
     """
     Index a previously uploaded and annotated file.
-    (Step 1: Chunking only — embedding/indexing next)
+    This includes chunking and adding embeddings to FAISS.
     """
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Login required")
+    require_admin(current_user)
 
-    if current_user.user_type != "admin":
-        raise HTTPException(status_code=403, detail="Forbidden: Admins only")
-
-    # 1. Get file metadata from DB
-    file_record = db.fileDB.select_file_by_id(file_id)
-    if not file_record:
-        raise HTTPException(status_code=404, detail="File not found")
-
-    # 2. Locate the annotated file
+    # 1. Locate the annotated file
     annotated_path = ANNOTATED_DIR / f"{Path(file_record.filename).stem}_annotated.txt"
     if not annotated_path.exists():
         raise HTTPException(status_code=404, detail="Annotated file not found")
 
+    source_name = Path(file_record.filename).stem
+
     # 3. Run chunking
     try:
         chunks = chunk_annotated_text_file(file_record.id, annotated_path)
-        db.chunkDB.delete_chunks_by_file_id(file_id)  # clear old chunks if reindexing
+
+        db.chunkDB.delete_chunks_by_file_id(file_id)
+        faiss.remove_source_vectors(source_name)
+
         db.chunkDB.insert_chunks(chunks)
+        faiss.add_chunks(source_name=source_name, chunks=chunks)
+
     except Exception as e:
         print(f"[ERROR] Chunking failed: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Chunking failed: {str(e)}")
@@ -157,4 +156,73 @@ async def index_file(
         "filename": file_record.filename,
         "chunks_created": len(chunks),
         "status": "indexed"
+    })
+
+@router.get("/edit/{file_id}")
+async def get_annotated_file_content(
+    file_id: int,
+    db: DatabaseManager = Depends(DatabaseManager.get),
+    current_user = Depends(get_current_user_optional),
+    file_record: FileCreate = Depends(get_file_or_404)
+):
+    """
+    Retrieve the annotated file content for editing.
+    """
+    require_admin(current_user)
+
+    # Annotated file path
+    annotated_path = ANNOTATED_DIR / f"{Path(file_record.filename).stem}_annotated.txt"
+    if not annotated_path.exists():
+        raise HTTPException(status_code=404, detail="Annotated file not found")
+
+    try:
+        with open(annotated_path, "r", encoding="utf-8") as f:
+            content = f.read()
+    except Exception as e:
+        print(f"[ERROR] Reading annotated file failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to read annotated file: {str(e)}")
+
+    return JSONResponse({
+        "file_id": file_id,
+        "filename": file_record.filename,
+        "content": content
+    })
+
+class EditedFileContent(BaseModel):
+    content: str
+
+@router.post("/edit/{file_id}")
+async def save_edited_file_content(
+    file_id: int,
+    data: EditedFileContent,
+    db: DatabaseManager = Depends(DatabaseManager.get),
+    current_user = Depends(get_current_user_optional),
+    file_record: FileCreate = Depends(get_file_or_404)
+):
+    """
+    Save edited content to the annotated file and flag for re-indexing.
+    """
+    require_admin(current_user)
+    annotated_path = ANNOTATED_DIR / f"{Path(file_record.filename).stem}_annotated.txt"
+    try:
+        with open(annotated_path, "w", encoding="utf-8") as f:
+            f.write(data.content)
+    except Exception as e:
+        print(f"[ERROR] Saving edited file failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to save edited file: {str(e)}")
+
+    # Flag file as pending for re-indexing
+    new_version = (file_record.version or 1) + 1
+    db.fileDB.update_file_metadata(
+        file_id=file_id,
+        status="pending",
+        version=new_version
+    )
+
+    return JSONResponse({
+        "file_id": file_id,
+        "filename": file_record.filename,
+        "status": "pending",
+        "version": new_version,
+        "message": "Edited content saved successfully"
     })

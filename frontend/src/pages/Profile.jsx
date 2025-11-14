@@ -34,7 +34,7 @@ export default function ProfilePage({ user, setUser }) {
     }
 
     fetchData();
-  }, []);
+  }, [setUser]);
 
   const handleLogout = async () => {
     try {
@@ -70,17 +70,16 @@ export default function ProfilePage({ user, setUser }) {
   };
 
   const handleIndexFile = async (file) => {
+    if (!file || !file.id) return;
+
+    setFiles((prev) =>
+      prev.map((f) =>
+        f.id === file.id ? { ...f, status: "indexing" } : f
+      )
+    );
+
     try {
-      if (!file || !file.id) return;
       console.log("Starting indexing for:", file.filename);
-
-      // Optional UI feedback
-      setFiles((prev) =>
-        prev.map((f) =>
-          f.id === file.id ? { ...f, status: "indexing..." } : f
-        )
-      );
-
       const result = await indexFile(file.id);
       console.log("Indexing result:", result);
 
@@ -125,22 +124,36 @@ export default function ProfilePage({ user, setUser }) {
             </form>
 
             <ul className="file-list">
-              {files.map((file) => (
-                <li key={file.id} className="file-item">
-                  <div className="file-info">
-                    <strong>{file.filename}</strong>
-                    Status: {file.status} | User ID: {file.user_id} | Upload:{" "}
-                    {new Date(file.upload_date).toLocaleString()}
-                  </div>
-                  <button
-                    className="file-index-btn"
-                    onClick={() => handleIndexFile(file)}
-                    disabled={file.status === "indexing" || file.status === "embedded"}
-                  >
-                    {file.status === "indexing" ? "Indexing..." : "Index"}
-                  </button>
-                </li>
-              ))}
+              {files.map((file) => {
+                let statusClass = "";
+                if (file.status === "pending") statusClass = "status-pending";
+                else if (file.status === "indexed") statusClass = "status-indexed";
+                else if (file.status === "failed") statusClass = "status-failed";
+                else if (file.status === "indexing") statusClass = "status-indexing";
+                
+                return(
+                  <li key={file.id} className="file-item">
+                    <div className="file-info">
+                      <a 
+                        href={`/edit-file/${file.id}`} 
+                        className="file-link"
+                      >
+                        {file.filename}
+                      </a>
+                      <span className={statusClass}>
+                        Status: {file.status} | User ID: {file.user_id} | Upload:{" "}
+                        {new Date(file.upload_date).toLocaleString()}
+                      </span>
+                    </div>
+                    <button
+                      className="file-index-btn"
+                      onClick={() => handleIndexFile(file)}
+                      disabled={file.status === "indexing" || file.status === "indexed"}
+                    >
+                      {file.status === "indexing" ? "Indexing..." : "Index"}
+                    </button>
+                  </li>
+              )})}
             </ul>
           </div>
         ) : (
