@@ -16,3 +16,4 @@ dist/
 venv/
 .env/
 .env.*
+backend/.DS_Store

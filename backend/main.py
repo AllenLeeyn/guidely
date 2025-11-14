@@ -2,6 +2,7 @@ from fastapi import FastAPI, Depends
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pathlib import Path
+import os
 
 from models.db import DatabaseManager
 from services.faiss import FaissManager
@@ -9,6 +10,10 @@ from services.faiss import FaissManager
 from routes import auth
 from routes import profile
 from routes import files
+
+GENAI_API_KEY = os.getenv("GENAI_API_KEY")
+if not GENAI_API_KEY:
+    raise RuntimeError("Environment variable GENAI_API_KEY not set")
 
 app = FastAPI(title="Guidely App")
 
@@ -21,7 +26,11 @@ frontend_path = Path(__file__).parent.parent / "frontend" / "dist"
 db_manager = DatabaseManager(db_path=db_path, schema_path=schema_path)
 
 # Initialize FaissManager
-faiss_manager = FaissManager(db=db_manager, embedding_dim=1536)
+faiss_manager = FaissManager(
+    db=db_manager,
+    embedding_dim=1536,
+    api_key=GENAI_API_KEY,
+)
 
 # Routers
 app.include_router(auth.router)

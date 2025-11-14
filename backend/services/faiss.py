@@ -12,15 +12,26 @@ from models.chunk import ChunkBase
 DATA_DIR = Path(__file__).parent.parent / "data"
 
 class FaissManager:
-    def __init__(self, db: DatabaseManager, embedding_dim: int = 1536):
+    _instance: "FaissManager | None" = None
+
+    def __init__(
+        self,
+        db: DatabaseManager,
+        embedding_dim: int = 1536,
+        api_key: str | None = None
+    ):
         """
         db: your DatabaseManager instance
         embedding_dim: dimension of embedding vectors from Google GenAI
         """
+        if not api_key:
+            raise ValueError("GENAI_API_KEY must be provided to FaissManager")
+        
         self.db = db
         self.embedding_dim = embedding_dim
         self.indexes: Dict[str, faiss.Index] = {} 
-        self.client = genai.Client()
+        self.client = genai.Client(api_key=api_key)
+        self.load_all_indexes()
 
     # ------------------------
     # Embedding
@@ -54,9 +65,7 @@ class FaissManager:
 
     def decode_global_id(self, faiss_id: int, multiplier: int = 1_000_000) -> Tuple[int, int]:
         """Decode FAISS ID back to file_id and chunk_index."""
-        file_id = faiss_id // multiplier
-        chunk_index = faiss_id % multiplier
-        return file_id, chunk_index
+        return faiss_id // multiplier, faiss_id % multiplier
     
     # ------------------------
     # Index loading/saving
@@ -74,6 +83,13 @@ class FaissManager:
             index = faiss.IndexIDMap(faiss.IndexFlatL2(self.embedding_dim))
         self.indexes[source_name] = index
         return index
+
+    def load_all_indexes(self):
+        """Load all *.faiss files into memory at startup."""
+        DATA_DIR.mkdir(exist_ok=True, parents=True)
+        for file in DATA_DIR.glob("*_index.faiss"):
+            name = file.stem.replace("_index", "")
+            self.load_index(name)
 
     def save_index(self, source_name: str):
         """Save FAISS index to disk."""
@@ -102,23 +118,27 @@ class FaissManager:
         ids = []
 
         for i, chunk in enumerate(chunks):
-            embedding = self.embed_text(chunk.text)
-            embeddings.append(embedding)
+            vec = self.embed_text(chunk.text)
+            embeddings.append(vec)
             chunk.chunk_index = i
-            global_id = self.global_id(chunk.file_id, i)
-            ids.append(global_id)
+            ids.append(self.global_id(chunk.file_id, i))
 
         embeddings_np = np.array(embeddings, dtype=np.float32)
         ids_np = np.array(ids, dtype=np.int64)
 
         index.add_with_ids(embeddings_np, ids_np)
         self.save_index(source_name)
-        self.db.chunkDB.insert_chunks(chunk)
+        self.db.chunkDB.insert_chunks(chunks)
 
     # -------------------------------
     # Search
     # -------------------------------
-    def search(self, query_text: str, k: int = 5, source_name: Optional[str] = None) -> List[Tuple[float, ChunkBase]]:
+    def search(
+        self,
+        query_text: str,
+        k: int = 5,
+        source_name: Optional[str] = None
+    ) -> List[Tuple[float, ChunkBase]]:
         """
         Search for top-k nearest chunks.
         Returns a list of tuples: (distance, ChunkBase)
@@ -159,14 +179,39 @@ class FaissManager:
         """
         Remove all vectors from the FAISS index for the given source.
         """
-        if source_name not in self.indexes:
-            return 
+        if source_name in self.indexes:
+            del self.indexes[source_name]
 
-        index = self.indexes[source_name]
-        if index.ntotal == 0:
-            return
+        path = self.index_path(source_name)
+        if path.exists():
+            path.unlink()
 
-        all_ids = np.arange(index.ntotal, dtype=np.int64)
-        index.remove_ids(all_ids)
+        # Recreate empty index
+        self.indexes[source_name] = faiss.IndexIDMap(
+            faiss.IndexFlatL2(self.embedding_dim)
+        )
         self.save_index(source_name)
 
+    # ------------------------
+    # CLASSMETHOD SINGLETON
+    # ------------------------
+    @classmethod
+    def get(cls):
+        """
+        FastAPI dependency method.
+        Usage:
+            faiss: FaissManager = Depends(FaissManager.get)
+        """
+        if cls._instance is None:
+            from models.db import DatabaseManager
+            import os
+
+            db = DatabaseManager.get()
+            api_key = os.getenv("GENAI_API_KEY")
+
+            cls._instance = cls(
+                db=db,
+                embedding_dim=1536,
+                api_key=api_key
+            )
+        return cls._instance

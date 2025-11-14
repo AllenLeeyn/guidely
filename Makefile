@@ -7,6 +7,9 @@ BACKEND_DIR := backend
 # Detect OS type
 UNAME_S := $(shell uname -s)
 
+# Accept runtime environment variables
+export GENAI_API_KEY
+
 # Detect OS: Windows vs macOS/Linux
 ifeq ($(OS),Windows_NT)
     PYTHON = python
@@ -58,7 +61,7 @@ backend-install:
 
 backend-run:
 	@echo "Starting FastAPI backend..."
-	cd $(BACKEND_DIR) && $(UVICORN) main:app --reload
+	cd $(BACKEND_DIR) && GENAI_API_KEY=$(GENAI_API_KEY) $(UVICORN) main:app --reload
 
 backend-freeze:
 	@echo "Freezing backend dependencies..."
@@ -80,7 +83,7 @@ install: backend-install frontend-install
 
 run: frontend-build
 	@echo "Starting full stack app..."
-	cd $(BACKEND_DIR) && $(UVICORN) main:app --reload
+	cd $(BACKEND_DIR) && GENAI_API_KEY=$(GENAI_API_KEY) $(UVICORN) main:app --reload
 
 clean: backend-clean frontend-clean
 	@echo "🧹 Cleaned both frontend and backend!"
