@@ -41,9 +41,8 @@ def get_profile(
         # Admin sees all files
         files: List[File] = db.fileDB.select_files()  # no filters -> all files
         profile_data["files"] = [file.model_dump(mode="json") for file in files]
-    else:
-        # Regular user sees their conversations
-        conversations: List[Conversation] = db.conversationDB.select_conversations_by_user(current_user.id)
-        profile_data["conversations"] = [conv.model_dump(mode="json") for conv in conversations]
+
+    conversations: List[Conversation] = db.conversationDB.select_conversations_by_user(current_user.id)
+    profile_data["conversations"] = [conv.model_dump(mode="json") for conv in conversations]
 
     return profile_data

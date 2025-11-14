@@ -113,6 +113,33 @@ export default function ProfilePage({ user, setUser }) {
       <div className="profile-content">
         <h2>Welcome, {user.username}</h2>
 
+        <form className="file-upload-form">
+          <input
+            type="text"
+            placeholder="Ask a question..."
+          />
+          <button type="submit">Ask</button>
+        </form>
+
+        <div className="user-chat-section">
+          <ul className="conversation-list">
+            {conversations.length === 0 ? (
+              <li className="conversation-item no-history">
+                <div className="conversation-meta">No chat history yet.</div>
+              </li>
+            ) : (
+              conversations.map((conv) => (
+                <li key={conv.id} className="conversation-item">
+                  <div className="conversation-title">{conv.title}</div>
+                  <div className="conversation-meta">
+                    Last activity: {conv.last_activity}
+                  </div>
+                </li>
+              ))
+            )}
+          </ul>
+        </div>
+
         {user.user_type === "admin" ? (
           <div>
             <h3>All Files in DB</h3>
