@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 
 from models.db import DatabaseManager
 from models.user import User
 from models.conversation import ConversationCreate
 from models.question import QuestionCreate, QuestionWithChunks, QuestionChunk
 from models.chunk import ChunkBase
-from routes.utils import get_current_user
+from routes.utils import get_current_user, build_chunk_reference_snippet
 from services.faiss import FaissManager
 
 router = APIRouter(prefix="/api/ask", tags=["ask"])
@@ -54,25 +54,18 @@ def ask_new(
     # 5. Save question-chunk mappings
     question_chunks: List[QuestionChunk] = []
     for _, chunk in faiss_results:
+        snippet = build_chunk_reference_snippet(chunk, db)
         db.questionDB.insert_question_chunks([{
             "question_id": question.id,
             "chunk_id": chunk.id,
-            "snippet": chunk.text
+            "snippet": snippet
         }])
         question_chunks.append(
             QuestionChunk(
-                id=chunk.id,  # optionally assign DB id if available
+                id=chunk.id,
                 question_id=question.id,
                 chunk_id=chunk.id,
-                snippet=chunk.text,
-                chunk=ChunkBase(
-                    file_id=chunk.file_id,
-                    chunk_index=chunk.chunk_index,
-                    text=chunk.text,
-                    size=chunk.size,
-                    page=chunk.page,
-                    header=chunk.header
-                )
+                snippet=snippet
             )
         )
 
@@ -125,30 +118,26 @@ def ask_continue(
     # 6. Save question-chunk mappings
     question_chunks: List[QuestionChunk] = []
     for _, chunk in faiss_results:
+        snippet = build_chunk_reference_snippet(chunk, db)
         db.questionDB.insert_question_chunks([{
             "question_id": question.id,
             "chunk_id": chunk.id,
-            "snippet": chunk.text
+            "snippet": snippet
         }])
         question_chunks.append(
             QuestionChunk(
                 id=chunk.id,
                 question_id=question.id,
                 chunk_id=chunk.id,
-                snippet=chunk.text,
-                chunk=ChunkBase(
-                    file_id=chunk.file_id,
-                    chunk_index=chunk.chunk_index,
-                    text=chunk.text,
-                    size=chunk.size,
-                    page=chunk.page,
-                    header=chunk.header
-                )
+                snippet=snippet
             )
         )
 
     # 7. Update conversation last_activity
-    db.conversationDB.update_conversation_last_activity(conversation_id, datetime.utcnow())
+    db.conversationDB.update_conversation_last_activity(
+        conversation_id,
+        datetime.now(timezone.utc)
+    )
 
     # 8. Return QuestionWithChunks
     return QuestionWithChunks(
@@ -161,3 +150,29 @@ def ask_continue(
         created_at=question.created_at,
         chunks=question_chunks
     )
+
+# ----------------------------
+# GET /api/conversation/{conversation_id}
+# ----------------------------
+@router.get("/{conversation_id}", response_model=List[QuestionWithChunks])
+def get_conversation_history(
+    conversation_id: int,
+    current_user: User = Depends(get_current_user),
+    db: DatabaseManager = Depends(DatabaseManager.get)
+):
+    # 1. Get conversation
+    conversation = db.conversationDB.select_conversation_by_id(conversation_id)
+    if not conversation or conversation.user_id != current_user.id:
+        raise HTTPException(404, "Conversation not found")
+
+    # 2. Get all questions for the conversation
+    questions = db.questionDB.select_questions_by_conversation(conversation_id)
+
+    # 3. For each question, get associated chunks
+    questions_with_chunks: List[QuestionWithChunks] = []
+    for q in questions:
+        q_with_chunks = db.questionDB.select_question_with_chunks(q.id)
+        if q_with_chunks:
+            questions_with_chunks.append(q_with_chunks)
+
+    return questions_with_chunks

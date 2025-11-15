@@ -10,6 +10,7 @@ from services.faiss import FaissManager
 from routes import auth
 from routes import profile
 from routes import files
+from routes import ask
 
 GENAI_API_KEY = os.getenv("GENAI_API_KEY")
 if not GENAI_API_KEY:
@@ -36,6 +37,7 @@ faiss_manager = FaissManager(
 app.include_router(auth.router)
 app.include_router(profile.router)
 app.include_router(files.router)
+app.include_router(ask.router)
 
 # Serve frontend static files
 app.mount("/assets", StaticFiles(directory=frontend_path / "assets"), name="assets")

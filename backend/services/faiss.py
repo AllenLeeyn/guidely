@@ -138,7 +138,7 @@ class FaissManager:
     def search(
         self,
         query_text: str,
-        k: int = 5,
+        k: int = 3,
         source_name: Optional[str] = None
     ) -> List[Tuple[float, ChunkBase]]:
         """

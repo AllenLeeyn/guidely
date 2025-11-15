@@ -4,6 +4,7 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import ProfilePage from "./pages/Profile";
 import EditFile from "./pages/EditFile";
+import Chat from "./pages/Chat";
 import { checkSession } from "./services/api";
 
 function App() {
@@ -44,6 +45,10 @@ function App() {
       <Route 
         path="/edit-file/:fileId" 
         element={user ? <EditFile user={user} setUser={setUser} /> : <Navigate to="/login" />} 
+      />
+      <Route 
+        path="/chat/:conversationId"
+        element={user ? <Chat user={user} setUser={setUser} /> : <Navigate to="/login" />}
       />
       <Route path="*" element={<Navigate to={user ? "/profile" : "/login"} />} />
     </Routes>

@@ -168,3 +168,63 @@ export async function saveEditedFileContent(fileId, editedContent) {
 
   return response.json(); // returns { file_id, filename, status, version, message }
 }
+
+// ----------------------------
+// Get Conversation History
+// ----------------------------
+export async function getConversationHistory(conversationId) {
+  const response = await fetch(`${API_URL}/ask/${conversationId}`, {
+    method: "GET",
+    credentials: "include", // send cookies automatically
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to fetch conversation history");
+  }
+
+  return response.json(); // returns array of QuestionWithChunks
+}
+
+// ----------------------------
+// Ask: Start New Conversation
+// ----------------------------
+export async function askNew(question) {
+  const response = await fetch(`${API_URL}/ask/new`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ question }),
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to submit question");
+  }
+
+  return response.json();  // returns AskResponse
+}
+
+
+// ----------------------------
+// Ask: Continue Conversation
+// ----------------------------
+export async function askContinue(conversationId, question) {
+  const response = await fetch(`${API_URL}/ask/${conversationId}`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ question }),
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to submit follow-up question");
+  }
+
+  return response.json(); // returns AskResponse
+}

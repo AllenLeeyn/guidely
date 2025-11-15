@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { getProfile, logoutUser, uploadFile, indexFile } from "../services/api";
+import { getProfile, logoutUser, uploadFile, indexFile, askNew } from "../services/api";
 import { useNavigate } from "react-router-dom";
 
 export default function ProfilePage({ user, setUser }) {
@@ -7,26 +7,27 @@ export default function ProfilePage({ user, setUser }) {
   const [error, setError] = useState(null);
 
   const [conversations, setConversations] = useState([]);
-
   const [files, setFiles] = useState([]);
   const [selectedFile, setSelectedFile] = useState(null); 
   const [uploading, setUploading] = useState(false);
+  const [input, setInput] = useState("");
 
   const navigate = useNavigate();
 
   useEffect(() => {
     async function fetchData() {
       try {
+        setLoading(true);
         const currentUser = await getProfile();
         setUser(currentUser);
 
+        setConversations(currentUser.conversations || []);
+
         if (currentUser.user_type === "admin") {
           setFiles(currentUser.files || []);
-        } else {
-          setConversations(currentUser.conversations || []);
         }
-
         setLoading(false);
+
       } catch (err) {
         setError(err.message);
         setLoading(false);
@@ -79,13 +80,9 @@ export default function ProfilePage({ user, setUser }) {
     );
 
     try {
-      console.log("Starting indexing for:", file.filename);
       const result = await indexFile(file.id);
-      console.log("Indexing result:", result);
-
       alert(`File indexed successfully: ${result.chunks_created} chunks created`);
 
-      // Refresh user file list
       const currentUser = await getProfile();
       setFiles(currentUser.files || []);
     } catch (err) {
@@ -94,6 +91,18 @@ export default function ProfilePage({ user, setUser }) {
     }
   };
 
+  const handleAsk = async (e) => {
+    e.preventDefault();
+    if (!input.trim()) return;
+
+    try {
+      const response = await askNew(input);
+      setInput("");
+      navigate(`/chat/${response.conversation_id}`);
+    } catch (err) {
+      console.error("Failed to ask question:", err);
+    }
+  };
 
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error: {error}</p>;
@@ -113,10 +122,12 @@ export default function ProfilePage({ user, setUser }) {
       <div className="profile-content">
         <h2>Welcome, {user.username}</h2>
 
-        <form className="file-upload-form">
+        <form className="file-upload-form" onSubmit={handleAsk}>
           <input
             type="text"
             placeholder="Ask a question..."
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
           />
           <button type="submit">Ask</button>
         </form>
@@ -129,7 +140,12 @@ export default function ProfilePage({ user, setUser }) {
               </li>
             ) : (
               conversations.map((conv) => (
-                <li key={conv.id} className="conversation-item">
+                <li
+                  key={conv.id}
+                  className="conversation-item"
+                  onClick={() => navigate(`/chat/${conv.id}`)}
+                  style={{ cursor: "pointer" }}
+                >
                   <div className="conversation-title">{conv.title}</div>
                   <div className="conversation-meta">
                     Last activity: {conv.last_activity}
@@ -140,8 +156,8 @@ export default function ProfilePage({ user, setUser }) {
           </ul>
         </div>
 
-        {user.user_type === "admin" ? (
-          <div>
+        {user.user_type === "admin" && (
+          <div className="admin-file-section">
             <h3>All Files in DB</h3>
             <form onSubmit={handleUpload} className="file-upload-form">
               <input type="file" onChange={handleFileChange} />
@@ -157,14 +173,11 @@ export default function ProfilePage({ user, setUser }) {
                 else if (file.status === "indexed") statusClass = "status-indexed";
                 else if (file.status === "failed") statusClass = "status-failed";
                 else if (file.status === "indexing") statusClass = "status-indexing";
-                
-                return(
+
+                return (
                   <li key={file.id} className="file-item">
                     <div className="file-info">
-                      <a 
-                        href={`/edit-file/${file.id}`} 
-                        className="file-link"
-                      >
+                      <a href={`/edit-file/${file.id}`} className="file-link">
                         {file.filename}
                       </a>
                       <span className={statusClass}>
@@ -180,21 +193,12 @@ export default function ProfilePage({ user, setUser }) {
                       {file.status === "indexing" ? "Indexing..." : "Index"}
                     </button>
                   </li>
-              )})}
-            </ul>
-          </div>
-        ) : (
-          <div>
-            <h3>Your Conversations</h3>
-            <ul>
-              {conversations.map((conv) => (
-                <li key={conv.id}>
-                  {conv.title} - Last activity: {conv.last_activity}
-                </li>
-              ))}
+                );
+              })}
             </ul>
           </div>
         )}
+        
       </div>
     </div>
   );
