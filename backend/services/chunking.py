@@ -21,7 +21,7 @@ def chunk_annotated_text_file(
     current_words = []
     current_headers = []
     page: Optional[int] = None
-    chunk_index = 1
+    chunk_index = 0
 
     def commit_chunk():
         nonlocal chunk_index, current_words

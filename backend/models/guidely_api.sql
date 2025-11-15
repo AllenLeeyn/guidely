@@ -87,7 +87,6 @@ CREATE TABLE IF NOT EXISTS questions (
     content_hash TEXT NOT NULL UNIQUE,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(conversation_id) REFERENCES conversations(id)
-    UNIQUE(content_hash)
 );
 
 -- =====================

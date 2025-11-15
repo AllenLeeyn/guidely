@@ -114,6 +114,18 @@ class ChunkDB:
         cursor.execute("SELECT * FROM chunks WHERE file_id=? ORDER BY chunk_index", (file_id,))
         rows = cursor.fetchall()
         return [pydantic_from_row(Chunk, row) for row in rows]
+    
+    def select_chunk_by_file_and_index(self, file_id: int, chunk_index: int) -> Optional[Chunk]:
+        target_file_id = int(file_id)
+        target_chunk_index = int(chunk_index)
+        cursor = self.conn.cursor()
+        cursor.execute(
+            "SELECT * FROM chunks WHERE file_id=? AND chunk_index=?", 
+            (target_file_id, target_chunk_index)
+        )
+        
+        row = cursor.fetchone()
+        return pydantic_from_row(Chunk, row) if row else None
 
     # ---------- Update ----------
     def update_chunk_text(self, chunk_id: int, text: str) -> bool:

@@ -162,9 +162,13 @@ class FaissManager:
             for dist, faiss_id in zip(D[0], I[0]):
                 if faiss_id == -1:
                     continue
+                file_id, chunk_index = self.decode_global_id(faiss_id)
 
                 # Retrieve the chunk from DB
-                chunk: Optional[ChunkBase] = self.db.chunkDB.select_chunk_by_id(faiss_id)
+                chunk: Optional[ChunkBase] = self.db.chunkDB.select_chunk_by_file_and_index(
+                    file_id=file_id, 
+                    chunk_index=chunk_index
+                )
                 if chunk is None:
                     continue  # Safety check
 
@@ -218,3 +222,74 @@ class FaissManager:
                 api_key=api_key
             )
         return cls._instance
+
+    # ------------------------
+    # LLM Generation
+    # ------------------------
+    def format_context_for_llm(self, faiss_results: List[Tuple[float, ChunkBase]]) -> str:
+        """
+        Formats the retrieved chunks into a single, structured string for the LLM prompt.
+        """
+        context = ""
+        for i, (distance, chunk) in enumerate(faiss_results):
+            # Assumes ChunkBase object has 'text' and 'source_name' or similar attributes
+            context += f"--- Source Chunk {i+1} (Distance: {distance:.4f}) ---\n"
+            context += chunk.text.strip() + "\n\n"
+        return context
+
+    def generate_answer(
+        self, 
+        question: str, 
+        faiss_results: List[Tuple[float, ChunkBase]],
+        history: Optional[List] = None
+    ) -> str:
+        """
+        Calls the Gemini API to generate an answer grounded in the retrieved chunks.
+        
+        Args:
+            question: The user's current question.
+            faiss_results: List of (distance, ChunkBase) tuples from the search.
+            history: Optional list of previous Question objects (or similar) for context.
+        """
+        
+        # 1. Build context and history strings
+        context_str = self.format_context_for_llm(faiss_results)
+        
+        history_str = ""
+        if history:
+            # Assuming 'history' contains objects with 'question' and 'answer' attributes
+            for q in history:
+                history_str += f"USER: {q.question}\nASSISTANT: {q.answer}\n"
+        
+        # 2. System Instruction (RAG Prompt Engineering)
+        system_instruction = (
+            "You are an expert Retrieval-Augmented Generation (RAG) assistant. "
+            "Your task is to answer the user's 'QUESTION' **strictly** based on the "
+            "information provided in the 'CONTEXT' and 'HISTORY' sections below. "
+            "If the question cannot be answered using the provided context, state clearly "
+            "and politely that the information is not available in the documents."
+        )
+
+        # 3. Construct the Final Prompt
+        prompt = (
+            f"--- SYSTEM INSTRUCTION ---\n{system_instruction}\n\n"
+            f"--- CONVERSATION HISTORY ---\n{history_str}\n\n"
+            f"--- CONTEXT (Retrieved Documents) ---\n{context_str}\n\n"
+            f"--- QUESTION ---\n{question}"
+        )
+
+        # 4. Call the Gemini API
+        try:
+            response = self.client.models.generate_content(
+                model='gemini-2.5-flash', # Recommended for low-latency RAG
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.1, # Low temperature for factual, grounded answers
+                )
+            )
+            return response.text
+        
+        except Exception as e:
+            # Log the error for debugging purposes
+            print(f"Gemini API Error in generate_answer: {e}")
+            return "An error occurred while communicating with the AI model."

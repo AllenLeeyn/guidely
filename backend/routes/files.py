@@ -92,7 +92,7 @@ async def upload_file(
             # Optionally update DB with annotation info
             db.fileDB.update_file_metadata(
                 file_id=saved_file.id,
-                status="annotated"
+                status="pending"
             )
         except Exception as e:
             db.fileDB.update_file_metadata(

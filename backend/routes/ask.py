@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from models.db import DatabaseManager
 from models.user import User
 from models.conversation import ConversationCreate
-from models.question import QuestionCreate, QuestionWithChunks, QuestionChunk
+from models.question import QuestionCreate, QuestionWithChunks, QuestionChunk, QuestionChunkBase
 from models.chunk import ChunkBase
 from routes.utils import get_current_user, build_chunk_reference_snippet
 from services.faiss import FaissManager
@@ -38,10 +38,16 @@ def ask_new(
     conversation = db.conversationDB.insert_conversation(conv_create)
 
     # 2. Search for relevant chunks
-    faiss_results = faiss.search(payload.question, k=5)
+    faiss_results = faiss.search(payload.question, k=3)
 
     # 3. ask llm
-    answer = "LLM answer based on question and chunks"
+    if not faiss_results:
+        answer = "No relevant source found."
+    else:
+        answer = faiss.generate_answer(
+            question=payload.question,
+            faiss_results=faiss_results
+        )
 
     # 4. Sace question
     question_create = QuestionCreate(
@@ -52,22 +58,17 @@ def ask_new(
     question = db.questionDB.insert_question(question_create)
 
     # 5. Save question-chunk mappings
-    question_chunks: List[QuestionChunk] = []
+    chunks_to_insert = []
+    question_chunks = []
     for _, chunk in faiss_results:
         snippet = build_chunk_reference_snippet(chunk, db)
-        db.questionDB.insert_question_chunks([{
-            "question_id": question.id,
-            "chunk_id": chunk.id,
-            "snippet": snippet
-        }])
-        question_chunks.append(
-            QuestionChunk(
-                id=chunk.id,
-                question_id=question.id,
-                chunk_id=chunk.id,
-                snippet=snippet
-            )
+        question_chunk_base = QuestionChunkBase(
+            question_id=question.id,
+            chunk_id=chunk.id,
+            snippet=snippet
         )
+        chunks_to_insert.append(question_chunk_base)
+    db.questionDB.insert_question_chunks(chunks_to_insert)
 
     # 6. Return QuestionWithChunks
     return QuestionWithChunks(
@@ -102,10 +103,17 @@ def ask_continue(
     history = db.questionDB.select_questions_by_conversation(conversation_id)
 
     # 3. Search for relevant chunks
-    faiss_results = faiss.search(payload.question, k=5)
+    faiss_results = faiss.search(payload.question, k=3)
 
-    # 4. Generate answer (placeholder for LLM)
-    answer = "LLM answer based on question, chunks, and conversation history"
+    # 4. ask llm
+    if not faiss_results:
+        answer = "No relevant source found."
+    else:
+        answer = faiss.generate_answer(
+            question=payload.question,
+            faiss_results=faiss_results,
+            history=history
+        )
 
     # 5. Save question
     question_create = QuestionCreate(
@@ -116,22 +124,17 @@ def ask_continue(
     question = db.questionDB.insert_question(question_create)
 
     # 6. Save question-chunk mappings
-    question_chunks: List[QuestionChunk] = []
+    chunks_to_insert = []
+    question_chunks = []
     for _, chunk in faiss_results:
         snippet = build_chunk_reference_snippet(chunk, db)
-        db.questionDB.insert_question_chunks([{
-            "question_id": question.id,
-            "chunk_id": chunk.id,
-            "snippet": snippet
-        }])
-        question_chunks.append(
-            QuestionChunk(
-                id=chunk.id,
-                question_id=question.id,
-                chunk_id=chunk.id,
-                snippet=snippet
-            )
+        question_chunk_base = QuestionChunkBase(
+            question_id=question.id,
+            chunk_id=chunk.id,
+            snippet=snippet
         )
+        chunks_to_insert.append(question_chunk_base)
+    db.questionDB.insert_question_chunks(chunks_to_insert)
 
     # 7. Update conversation last_activity
     db.conversationDB.update_conversation_last_activity(
