@@ -1,16 +1,34 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
+import { marked } from 'marked';
 import { useParams, useNavigate } from "react-router-dom";
 import { askContinue, getProfile, getConversationHistory, logoutUser } from "../services/api";
 
+const formatReferences = (chunks) => {
+  if (!chunks || chunks.length === 0) return "";
+  
+  // Format each snippet for a clean, bulleted list
+  const referenceList = chunks.map(chunk => `* ${chunk.snippet}`).join('\n');
+
+  return `\n\n---\n\n**Sources Used:**\n${referenceList}`;
+};
+
 export default function Chat({ user, setUser }) {
   const navigate = useNavigate();
+  const messagesEndRef = useRef(null);
 
   const { conversationId } = useParams();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
+  const [isSending, setIsSending] = useState(false);
 
+  // Auto-scroll to the bottom of the chat window
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+  useEffect(scrollToBottom, [messages]);
+  
   // Load conversation history
   useEffect(() => {
     async function fetchData() {
@@ -28,12 +46,12 @@ export default function Chat({ user, setUser }) {
         const chatMessages = [];
         conversation.forEach((q) => {
           chatMessages.push({ role: "user", content: q.question });
-          chatMessages.push({ role: "assistant", content: q.answer });
+          
+          // Merge answer and formatted references
+          const references = formatReferences(q.chunks);
+          const assistantContent = q.answer + references;
 
-          // Optionally include chunk snippets
-          q.chunks?.forEach((chunk) => {
-            chatMessages.push({ role: "assistant", content: `Reference: ${chunk.snippet}` });
-          });
+          chatMessages.push({ role: "assistant", content: assistantContent });
         });
 
         setMessages(chatMessages);
@@ -58,59 +76,85 @@ export default function Chat({ user, setUser }) {
       }
     };
 
-  const handleSend = async (e) => {
-    e.preventDefault();
-    if (!input.trim()) return;
+    const handleSend = async (e) => {
+        e.preventDefault();
+        const messageToSend = input.trim();
+        if (!messageToSend || isSending) return;
 
-    try {
-      const response = await askContinue(conversationId, input);
-      // Append new user question and assistant answer
-      setMessages((prev) => [
-        ...prev,
-        { role: "user", content: input },
-        { role: "assistant", content: response.answer },
-      ]);
-      setInput("");
-    } catch (err) {
-      console.error("Failed to send message:", err);
-    }
-  };
+        // 1. Optimistically append user message
+        setMessages((prev) => [...prev, { role: "user", content: messageToSend }]);
+        setInput("");
+        setIsSending(true);
+
+        try {
+          const response = await askContinue(conversationId, messageToSend);
+          
+          // 2. Format and append assistant's full response (answer + references)
+          const references = formatReferences(response.chunks);
+          const assistantContent = response.answer + references;
+
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: assistantContent },
+          ]);
+          
+        } catch (err) {
+          console.error("Failed to send message:", err);
+          // Optionally alert the user or append an error message
+          setMessages((prev) => [...prev, { role: "assistant", content: `Error: Failed to get response from server: ${err.message}` }]);
+        } finally {
+          setIsSending(false);
+        }
+      };
 
   if (loading) return <p>Loading chat...</p>;
   if (error) return <p>Error: {error}</p>;
-
-    return (
+  
+return (
+    // Applied .chat-page, which sets the width based on responsive rules
     <div className="chat-page">
-        <div className="top-bar">
+
+      {/* Top Bar - Used fixed position in CSS, no need for complex wrapper */}
+      <div className="top-bar">
         <h1>GuideLY</h1>
         {user && (
-            <div className="top-bar-actions">
-            <span>Welcome, {user.username}</span>
+          <div className="top-bar-actions">
             <button onClick={handleLogout}>Logout</button>
-            </div>
+          </div>
         )}
-        </div>
+      </div>
 
-        <div className="chat-window">
+      {/* Chat Window */}
+      <div className="chat-window">
         {messages.map((msg, index) => (
-            <div
+          <div
             key={index}
-            className={`chat-message ${msg.role === "user" ? "user-message" : "assistant-message"}`}
-            >
-            {msg.content}
-            </div>
+            className={`chat-message ${
+              msg.role === "user" ? "user-message" : "assistant-message"
+            }`}
+          >
+            {/* The dangerouslySetInnerHTML is required to render the markdown formatting (like **Sources Used:**, *, and ---) */}
+            <div className="bubble" dangerouslySetInnerHTML={{ __html: marked.parse(msg.content) }} />
+          </div>
         ))}
-        </div>
+        {/* Scroll reference point */}
+        <div ref={messagesEndRef} />
+      </div>
 
-        <form className="chat-input" onSubmit={handleSend}>
+      {/* Input */}
+      {/* Use the new .inline-form-group structure here */}
+      <form className="file-upload-form inline-form-group" onSubmit={handleSend}>
         <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Type your message..."
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder={isSending ? "Waiting for response..." : "Type your message..."}
+          disabled={isSending}
         />
-        <button type="submit">Send</button>
-        </form>
+        <button type="submit" disabled={!input.trim() || isSending}>
+          {isSending ? "Sending..." : "Send"}
+        </button>
+      </form>
     </div>
-    );
+  );
 }

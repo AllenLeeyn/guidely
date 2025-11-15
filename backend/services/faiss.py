@@ -158,6 +158,8 @@ class FaissManager:
 
             # FAISS search
             D, I = index.search(query_vec, k)
+            print(f"Raw FAISS Search Results (Distances): {D[0]}")
+            print(f"Raw FAISS Search Results (IDs): {I[0]}")
 
             for dist, faiss_id in zip(D[0], I[0]):
                 if faiss_id == -1:

@@ -1,55 +1,80 @@
 /* -----------------------------
+   CSS Variables for Theme & Layout
+------------------------------ */
+:root {
+  /* Colors */
+  --color-primary-dark: #1f1f1f;          /* Top Bar, Form Background */
+  --color-secondary-dark: #2b2b2b;        /* Body Background, Assistant Bubble */
+  --color-accent-purple: #c9a0ff;         /* Primary Accent, Button, Border */
+  --color-accent-hover: #b082ff;          /* Accent Hover */
+  --color-text-light: #ffffff;            /* Standard Text */
+  --color-text-soft: #e0d7ff;             /* Soft Text / Headers */
+  --color-border-dark: #555;              /* Border */
+  --color-error: #ff4d4f;                 /* Error Red */
+  --color-warning: #ffeb3b;               /* Warning Yellow */
+
+  /* Layout */
+  --topbar-height: 60px;
+  --max-content-width: 900px;
+  --desktop-content-width: 60vw;
+  --tablet-content-width: 80vw;
+}
+
+/* -----------------------------
    Global Styles
 ------------------------------ */
 body, html {
   height: 100%;
   margin: 0;
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  background-color: #2b2b2b;
-  color: #ffffff;
+  background-color: var(--color-secondary-dark);
+  color: var(--color-text-light);
   background-image: radial-gradient(#444 1px, transparent 1px);
   background-size: 20px 20px;
   display: flex;
   flex-direction: column;
-  align-items: center;       /* center horizontally only */
-  padding-top: 60px;         /* equal to .top-bar height */
-  box-sizing: border-box;     /* include padding in layout */
+  align-items: center;
+  /* Use variable for padding top */
+  padding-top: var(--topbar-height); 
+  box-sizing: border-box;
   scroll-behavior: smooth;
 }
 
 /* -----------------------------
-   Top Bar
+   Top Bar (Always 100vw)
 ------------------------------ */
 .top-bar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0; 
-  height: 60px;
-  background-color: #1f1f1f;   /* same dark theme */
+  width: 100vw; /* Explicitly set to 100vw */
+  height: var(--topbar-height);
+  background-color: var(--color-primary-dark);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 1.5rem;
-  border-bottom: 3px solid #c9a0ff; /* pastel purple accent line */
+  border-bottom: 3px solid var(--color-accent-purple);
   z-index: 1000;
+  box-sizing: border-box;
 }
 
 .top-bar h1 {
   margin: 0;
   font-size: 1.5rem;
-  color: #e0d7ff;
+  color: var(--color-text-soft);
 }
 
 .top-bar h2 {
   margin: 0;
-  color: #e0d7ff; /* pastel purple */
+  color: var(--color-text-soft);
   font-size: 1.3rem;
 }
 
 .top-bar button {
-  background-color: #c9a0ff;
-  color: #1f1f1f;
+  background-color: var(--color-accent-purple);
+  color: var(--color-primary-dark);
   font-weight: bold;
   border: none;
   padding: 0.5rem 1rem;
@@ -59,58 +84,62 @@ body, html {
 }
 
 .top-bar button:hover {
-  background-color: #b082ff;
+  background-color: var(--color-accent-hover);
 }
 
 /* -----------------------------
    Forms (Login / Upload)
+   - Refactored for standard block layout
 ------------------------------ */
 form {
-  background-color: #1f1f1f;
+  background-color: var(--color-primary-dark);
   padding: 2.5rem;
   border-radius: 10px;
   box-shadow: 0 8px 25px rgba(0,0,0,0.6);
   width: 100%;
-  max-width: 400px;
+  max-width: 400px; /* Kept narrow for standard login/register forms */
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
 }
 
 form h2 {
   text-align: center;
   margin-bottom: 2rem;
-  color: #e0d7ff; /* pastel purple accent */
+  color: var(--color-accent-purple);
 }
 
 label {
   margin-bottom: 0.3rem;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--color-text-light);
 }
 
 input, select, textarea {
   width: 100%;
   padding: 0.6rem;
   margin-bottom: 1.2rem;
-  border: 1px solid #555;
+  border: 1px solid var(--color-border-dark);
   border-radius: 5px;
-  background-color: #2b2b2b;
-  color: #ffffff;
+  background-color: var(--color-secondary-dark);
+  color: var(--color-text-light);
   font-size: 1rem;
   transition: border 0.2s;
+  box-sizing: border-box;
 }
 
 input:focus, select:focus, textarea:focus {
   outline: none;
-  border: 1px solid #c9a0ff; /* pastel purple focus */
+  border: 1px solid var(--color-accent-purple);
 }
 
+/* Standard Button */
 button {
   padding: 0.7rem;
   border: none;
   border-radius: 6px;
-  background-color: #c9a0ff; /* pastel purple */
-  color: #1f1f1f;
+  background-color: var(--color-accent-purple);
+  color: var(--color-primary-dark);
   font-size: 1rem;
   font-weight: bold;
   cursor: pointer;
@@ -118,7 +147,7 @@ button {
 }
 
 button:hover {
-  background-color: #b082ff;
+  background-color: var(--color-accent-hover);
 }
 
 button:disabled {
@@ -127,17 +156,43 @@ button:disabled {
 }
 
 /* -----------------------------
-   Feedback Messages
+   Inline Form Section (New Requirement)
+   - To make input and button on the same row.
+------------------------------ */
+.inline-form-group {
+    display: flex;
+    gap: 10px;
+    align-items: center; /* vertical alignment */
+}
+
+/* Ensure children in the inline group behave correctly */
+.inline-form-group input,
+.inline-form-group select,
+.inline-form-group textarea {
+    margin-bottom: 0; /* remove unnecessary margin */
+    flex-grow: 1;     /* input takes up most space */
+}
+
+.inline-form-group button {
+    margin-bottom: 0;
+    flex-shrink: 0; /* button maintains its size */
+    height: auto;   /* ensure button height matches input */
+    align-self: stretch; /* stretch button to match input height */
+}
+
+
+/* -----------------------------
+   Feedback Messages (Uses Variables)
 ------------------------------ */
 p.error {
-  color: #ff4d4f; /* red for errors */
+  color: var(--color-error);
   font-size: 0.9rem;
   margin-top: -0.8rem;
   margin-bottom: 1rem;
 }
 
 p.warning {
-  color: #ffeb3b; /* yellow for warnings */
+  color: var(--color-warning);
   font-size: 0.9rem;
   margin-top: -0.8rem;
   margin-bottom: 1rem;
@@ -145,7 +200,7 @@ p.warning {
 
 p.secondary {
   text-align: center;
-  color: #c9a0ff;
+  color: var(--color-accent-purple);
   font-size: 0.85rem;
 }
 
@@ -153,223 +208,113 @@ form p.link-text {
   text-align: center;
   margin-top: 1rem;
   font-size: 0.9rem;
-  color: #c9a0ff; /* pastel purple for links */
+  color: var(--color-accent-purple);
 }
 
 form p.link-text a {
-  color: #c9a0ff;
+  color: var(--color-accent-purple);
   text-decoration: none;
   font-weight: bold;
   transition: color 0.2s;
 }
 
 form p.link-text a:hover {
-  color: #b082ff; /* slightly brighter pastel on hover */
+  color: var(--color-accent-hover);
   text-decoration: underline;
 }
 
 /* -----------------------------
    Lists / Content (ProfilePage)
+   - Set consistent width rules
 ------------------------------ */
-.profile-content {
-  width: 60vw; /* default width */
-  max-width: 900px;
-  padding: 20px;
+.profile-content,
+.user-chat-section,
+.chat-page {
+  /* Apply consistent width rules */
+  width: var(--desktop-content-width); 
+  max-width: var(--max-content-width);
+  padding: 20px; /* Already defined, but ensure box-sizing is respected */
   box-sizing: border-box;
-
-  display: flex;          /* enable flex layout */
-  flex-direction: column; /* stack children vertically */
-  gap: 1rem;              /* space between children */
 }
 
-.profile-content form {
-  max-width: 100%;  /* override previous max-width */
+.user-chat-section {
   width: 100%;
 }
 
+/* Override existing form width rules within content areas */
+.profile-content form {
+  max-width: 100%;
+}
+
 .file-upload-form {
-  display: flex;
+  /* REFACTOR: Use the new .inline-form-group class structure */
+  max-width: 100%; /* ensures it respects .profile-content width */
+  background-color: transparent; /* Assuming this form is part of the content background */
+  padding: 0;
+  box-shadow: none;
+  flex-direction: row; 
   align-items: center;
   gap: 10px;
-  flex-direction: row;
-  flex-wrap: nowrap; /* prevent wrapping */
-  border-radius: 0px;
-  box-shadow: 0 0px 05px rgba(0,0,0,0.6);
+  margin-top: 30px;
+  margin-bottom: 1.2rem; /* Consistent spacing */
 }
 
-.file-upload-form input[type="file"] {
-  flex-grow: 1;        /* take remaining space */
-  min-width: 0;        /* important to allow shrinking */
+/* Use the new inline group for file upload fields */
+.file-upload-form .inline-form-group {
+    width: 100%;
 }
 
-.file-upload-form input[type="file"]:focus {
-  outline: none;
-  border: 1px solid #c9a0ff;
-}
-
-.file-upload-form button {
-  padding: 0.6rem;
-  margin-bottom: 1.2rem;
-  flex-shrink: 0;   /* prevent shrinking */
-}
-
-.file-upload-form button:hover {
-  background-color: #b082ff;
-}
-
-.file-upload-form button:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-/* Remove default list styling */
+/* File List & Item Styling */
 .file-list {
   list-style: none;
   padding: 0;
   margin-top: 10px;
 }
 
-/* Each file item card */
 .file-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 10px 15px;
   margin-bottom: 10px;
-  border: 1px solid #555;
+  border: 1px solid var(--color-border-dark);
   border-radius: 6px;
-  background-color: #1f1f1f; 
+  background-color: var(--color-primary-dark);
   transition: background-color 0.2s ease;
 }
 
 .file-item:hover {
-  background-color: #2b2b2b;
-  border-color: #c9a0ff; 
+  background-color: var(--color-secondary-dark);
+  border-color: var(--color-accent-purple);
 }
 
-/* File info text */
 .file-info {
   display: flex;
   flex-direction: column;
-  color: #e0d7ff;
+  color: var(--color-text-soft);
 }
 
 h3 {
   margin-top: 2rem;
   margin-bottom: 1rem;
-  color: #e0d7ff;
+  color: var(--color-text-soft);
 }
 
 .file-link {
-  color: #c9a0ff; /* pastel purple */
+  color: var(--color-accent-purple);
   font-weight: bold;
   text-decoration: none;
   transition: color 0.2s;
 }
 
 .file-link:hover {
-  color: #b082ff; /* slightly brighter pastel on hover */
+  color: var(--color-accent-hover);
   text-decoration: underline;
-}
-
-/* Edit File Page */
-.edit-file-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.edit-file-textarea {
-  width: 100%;
-  padding: 10px;
-  border-radius: 6px;
-  border: 1px solid #555;
-  background-color: #2b2b2b;
-  color: #ffffff;
-  font-family: inherit;
-  font-size: 1rem;
-  resize: vertical;
-}
-
-.edit-file-buttons {
-  display: flex;
-  gap: 10px;
-}
-
-.save-btn {
-  background-color: #c9a0ff;
-  color: #1f1f1f;
-  border: none;
-  border-radius: 6px;
-  padding: 0.7rem;
-  font-weight: bold;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.save-btn:hover {
-  background-color: #b082ff;
-}
-
-.save-btn:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.cancel-btn {
-  background-color: #555;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  padding: 0.7rem;
-  font-weight: bold;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.cancel-btn:hover {
-  background-color: #777;
-}
-
-.status-pending {
-  color: #ffcc00; /* yellow */
-  font-weight: bold;
-}
-
-.status-indexed {
-  color: #00cc66; /* green */
-  font-weight: bold;
-}
-
-.status-failed {
-  color: #ff3333; /* red */
-  font-weight: bold;
-}
-
-.status-indexing {
-  color: #3399ff; /* light blue */
-  font-weight: bold;
-}
-/* -----------------------------
-   User Chat Section
------------------------------- */
-.user-chat-section {
-  background-color: #1f1f1f;
-  padding: 1.5rem;
-  border-radius: 10px;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-/* Title styling (e.g., "Ask a Question", "Your Conversations") */
-.user-chat-section h3 {
-  margin-top: 1rem;
-  margin-bottom: 1rem;
-  color: #e0d7ff; /* pastel purple */
 }
 
 /* -----------------------------
    Conversation List
+   (Updated to match .file-item card styling)
 ------------------------------ */
 .conversation-list {
   list-style: none;
@@ -378,9 +323,16 @@ h3 {
 }
 
 .conversation-item {
+  /* Match .file-item styling */
+  display: flex; /* Ensure content is laid out inside */
+  flex-direction: column; 
+  align-items: flex-start; /* Align content to the left within the card */
+  justify-content: flex-start;
+  gap: 3px; /* Space between title and meta */
+
   padding: 12px 15px;
-  background-color: #1f1f1f;
-  border: 1px solid #555;
+  background-color: var(--color-primary-dark); /* Darker background */
+  border: 1px solid var(--color-border-dark); /* Standard border */
   border-radius: 6px;
   margin-bottom: 10px;
   transition: background-color 0.2s ease, border-color 0.2s ease;
@@ -388,57 +340,137 @@ h3 {
 }
 
 .conversation-item:hover {
-  background-color: #2b2b2b;
-  border-color: #c9a0ff; /* pastel purple hover border */
+  background-color: var(--color-secondary-dark); /* Slightly lighter on hover */
+  border-color: var(--color-accent-purple); /* Pastel purple hover border */
 }
 
+/* Ensure title and meta use the correct colors */
 .conversation-title {
   font-weight: bold;
-  color: #c9a0ff; /* pastel purple for titles */
-  margin-bottom: 3px;
+  color: var(--color-text-soft); /* Use soft white for the main title */
+  margin-bottom: 0;
 }
 
 .conversation-meta {
   font-size: 0.85rem;
-  color: #aaa;
+  color: #aaa; /* Gray for metadata */
 }
 
+/* Style for empty history */
 .conversation-item.no-history {
   text-align: center;
   color: #aaa;
   font-style: italic;
   border-color: #444;
   cursor: default;
+  /* Override hover state for no-history item */
+  background-color: var(--color-primary-dark) !important; 
 }
 
 .conversation-item.no-history:hover {
-  background-color: #1f1f1f; /* no hover change */
-  border-color: #444;
+  border-color: #444; /* Maintain dull border on hover */
+}
+
+/* Status Colors (Uses Variables) */
+.status-pending { color: var(--color-warning); font-weight: bold; }
+.status-indexed { color: #00cc66; font-weight: bold; } /* specific green */
+.status-failed { color: var(--color-error); font-weight: bold; }
+.status-indexing { color: #3399ff; font-weight: bold; } /* specific blue */
+
+
+/* -----------------------------
+   Chat Bubbles
+------------------------------ */
+.chat-window {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  /* This line limits the height */
+  height: calc(100vh - 480px); 
+  /* This line enables scrolling when content exceeds the height */
+  overflow-y: auto; 
+  background-color: #1f1f1f;
+  border-radius: 10px;
+  box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+}
+
+.chat-message {
+  display: flex; /* Enables alignment */
+  width: 100%;  /* Ensures it spans the full width of the chat window */
+}
+
+.chat-message .bubble {
+  max-width: 65%;
+  padding: 10px 12px;
+  margin-bottom: 5px;
+  border-radius: 14px;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  word-wrap: break-word;
+}
+
+/* USER → right side (accent purple background) */
+.user-message {
+  justify-content: flex-end; /* Pushes the bubble to the right */
+}
+
+.user-message .bubble {
+  background-color: var(--color-accent-purple);
+  color: var(--color-primary-dark);
+  border-bottom-right-radius: 4px; /* Creates the speech bubble cut-off */
+}
+
+/* ASSISTANT → left side (dark bubble) */
+.assistant-message {
+  justify-content: flex-start; /* Keeps the bubble on the left */
+}
+
+.assistant-message .bubble {
+  background-color: var(--color-secondary-dark);
+  border: 1px solid #444;
+  color: #e0d7ff; /* soft lavender text for readability */
+  border-bottom-left-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
 }
 
 /* -----------------------------
-   Responsive
+   Responsive (Apply consistent width changes)
 ------------------------------ */
-@media (max-width: 768px) {
-  .profile-content {
-    width: 80vw;
+@media (max-width: 900px) {
+  /* Tablet width: 80vw when max-width is hit */
+  .profile-content,
+  .user-chat-section,
+  .chat-page {
+    width: var(--tablet-content-width); 
   }
+}
+
+@media (max-width: 768px) {
+  /* No change here, keeping tablet width */
 }
 
 @media (max-width: 480px) {
   form {
     padding: 2rem 1.5rem;
   }
-
-  .file-upload-form {
+  
+  /* Form inputs/buttons stack vertically on mobile */
+  .inline-form-group {
     flex-direction: column;
+  }
+
+  .inline-form-group input[type="file"],
+  .inline-form-group button {
+    margin-bottom: 1.2rem !important; /* Restore vertical spacing */
   }
 
   .top-bar {
     padding: 0 1rem;
   }
-
-  ul li {
+  
+  /* File list items stack */
+  .file-item {
     flex-direction: column;
     align-items: flex-start;
     gap: 0.3rem;
