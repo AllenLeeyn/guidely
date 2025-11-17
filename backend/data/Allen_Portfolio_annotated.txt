@@ -1,0 +1,34 @@
+[FILE: Allen_Portfolio.html]
+[PG: 1]
+[H2: About Allen]
+Currently studying atgrit:labto become a full stack developer.
+What draws me to programming is thechallenge and creativity of problem-solving— 
+      breaking down complex issues into smaller,meaningful building blocksthat work togetherto solve real problems.
+I enjoyexploring new ideas and technologiesand am constantly developing my skills across the full stack. 
+      Whether it’sbuilding intuitive user interfacesordesigning the logic behind the scenes, I strive to write clean, purposeful code that fits into the bigger picture.
+I'm excited to keep learning, building, and collaborating on projects that help me grow and make ameaningful impact.
+[H2: Skills & Technologies]
+[H2: Projects]
+No installation. No registration. Just join and play with friends in a fast-paced, browser-based multiplayer Bomberman experience.
+Developing a real-time multiplayer game required careful handling of synchronization, concurrency, and maintaining consistent 60 FPS performance. While performance was critical, we also focused on visuals, UI design, and cross-browser consistency.
+Try it out:https://bomberman-dom-4lnj.onrender.com/
+This project generates images by simulating how light rays interact with 3D objects before reaching the camera. 
+        Using mathematical models, the program traces light as it bounces off or passes through objects, accumulating color along the way. 
+        This technique is calledray tracing, and it aims to mimic how light behaves in the real world.
+It supports basic shapes such as spheres, cubes, planes, and cylinders, with materials that control how light behaves:
+This Rust project simulates a smart intersection system designed to manage the flow of autonomous vehicles (AVs). 
+        The simulation uses a Crossing Manager that assigns time slots to approaching vehicles, 
+        coordinating their movements to safely and efficiently cross the intersection without collisions.
+Instead of relying on traditional traffic signals, the Crossing Manager divides the intersection’s conflict area into collision zones.
+        Vehicles are given specific entry times into these zones, ensuring that no two vehicles occupy the same zone at the same time.
+        This models how future AV-dominated road systems could operate using precise timing and spatial awareness.
+During the first grit:lab hackathon, the Ålands Idrott x Consilia Data Analysis Challenge, 
+        our team — Ekaterina Abrakhova, Othmane Afilali and Allen Leeyn — spent four sleepless days designing a solution.
+        While I tackled the data reconciliation layer, Othmane crafted the UI and charts, 
+        and Ekaterina tested for functionality and seamless user experience.
+We built a lightweight local web app that:
+A lightweight, modern front-end for browsing Hacker News content. Built over 2 days to fetch live data from the Hacker News API and display it in a clean, user-friendly interface.
+Key Features:
+Lessons Learned:Understanding the structure and purpose of different API endpoints was tricky. Managing live updates efficiently required filtering out unnecessary data while ensuring relevant posts were updated in real time.
+Check it out:https://allenleeyn.github.io/clonernews/
+[PG_END]

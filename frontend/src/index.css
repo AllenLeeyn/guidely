@@ -29,7 +29,8 @@ body, html {
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   background-color: var(--color-secondary-dark);
   color: var(--color-text-light);
-  background-image: radial-gradient(#444 1px, transparent 1px);
+  background-image: 
+    radial-gradient(#444 1px, transparent 1px);
   background-size: 20px 20px;
   display: flex;
   flex-direction: column;
@@ -85,6 +86,10 @@ body, html {
 
 .top-bar button:hover {
   background-color: var(--color-accent-hover);
+}
+
+.top-bar-actions button{
+  margin: 5px;
 }
 
 /* -----------------------------
@@ -416,6 +421,7 @@ h3 {
 }
 
 .user-message .bubble {
+  max-width: 85%; 
   background-color: var(--color-accent-purple);
   color: var(--color-primary-dark);
   border-bottom-right-radius: 4px; /* Creates the speech bubble cut-off */
@@ -427,11 +433,48 @@ h3 {
 }
 
 .assistant-message .bubble {
+  max-width: 80%; 
   background-color: var(--color-secondary-dark);
   border: 1px solid #444;
   color: #e0d7ff; /* soft lavender text for readability */
   border-bottom-left-radius: 4px;
   box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+}
+
+/* Container for error messages */
+.error-message {
+  display: flex;
+  justify-content: center; /* center the bubble */
+  margin: 8px 0;
+}
+
+/* Bubble styling for error text */
+.error-message .bubble {
+  background-color: #ffe5e5; /* light red background */
+  color: #d8000c;           /* dark red text */
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-style: italic;
+  font-size: 0.9rem;
+  max-width: 80%;
+  word-wrap: break-word;
+  text-align: center;
+}
+
+/* Optional: make it stand out with border */
+.error-message .bubble::before {
+  content: "⚠ "; /* warning icon prefix */
+}
+
+.ask-error-banner {
+  margin-top: 10px;
+  padding: 10px 14px;
+  background-color: rgba(255, 90, 90, 0.15);
+  border: 1px solid rgba(255, 80, 80, 0.4);
+  color: #b00020;
+  border-radius: 6px;
+  width: 100%;
+  font-size: 0.95rem;
 }
 
 /* -----------------------------
@@ -453,6 +496,10 @@ h3 {
 @media (max-width: 480px) {
   form {
     padding: 2rem 1.5rem;
+  }
+
+  .chat-message .bubble {
+    max-width: 95%; /* Almost full width on mobile */
   }
   
   /* Form inputs/buttons stack vertically on mobile */

@@ -11,6 +11,7 @@ export default function ProfilePage({ user, setUser }) {
   const [selectedFile, setSelectedFile] = useState(null); 
   const [uploading, setUploading] = useState(false);
   const [input, setInput] = useState("");
+  const [askError, setAskError] = useState(null);
 
   const navigate = useNavigate();
 
@@ -93,7 +94,12 @@ export default function ProfilePage({ user, setUser }) {
 
   const handleAsk = async (e) => {
     e.preventDefault();
-    if (!input.trim()) return;
+    setAskError(null);
+
+    if (!input.trim()) {
+      setAskError("Please enter a question.");
+      return;
+    }
 
     try {
       const response = await askNew(input);
@@ -101,6 +107,7 @@ export default function ProfilePage({ user, setUser }) {
       navigate(`/chat/${response.conversation_id}`);
     } catch (err) {
       console.error("Failed to ask question:", err);
+      setAskError(err.response?.data?.detail || "Failed to ask question. Please try again.");
     }
   };
 
@@ -127,11 +134,20 @@ export default function ProfilePage({ user, setUser }) {
             type="text"
             placeholder="Ask a question..."
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              setInput(e.target.value);
+              setAskError(null); // clear error immediately
+            }}
           />
           <button type="submit">Ask</button>
         </form>
 
+        {askError && (
+          <div className="ask-error-banner">
+            ⚠ {askError}
+          </div>
+        )}
+        
         <div className="user-chat-section">
           <ul className="conversation-list">
             {conversations.length === 0 ? (

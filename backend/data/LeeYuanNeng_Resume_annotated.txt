@@ -1,0 +1,46 @@
+[FILE: LeeYuanNeng_Resume.pdf]
+[PG: 1]
+Allen Lee Yuan Neng
+Toa Payoh North Blk 203, #05-1127, Singapore 310203 • 96420256 • email: leeyn.shun@email.com
+Skills and Competencies
+[H1: EXPERIENCED IN FOLLOWING SOFTWARE PACKAGES]
+• MicroStation. SketchUp. Meshmixer. Nverse. Elastic AAM. K2Vi AAM.
+• Global Mapper. ArcGIS
+• Adobe Photoshop. Adobe Illustrator. Clip Studio. Gimp
+• Microsoft Office
+[H1: EXPERIENCED IN FOLLOWING PROGRAMMING LANGUAGES]
+• C. Python. Java, HTML. CSS. SQlite
+Addition skills: Bilingual (English/ Chinese). Detail oriented. Willingness to learn. Paramedic Level 1 and CPR.
+Work History
+May 2015 - 3D Digital City Modeler, AAM GEOSPATIAL PTE LTD
+Model, capture or extract features as per project specifications. Visualize, classify and QC point
+cloud data. Imagery editing. Had the privilege to take part in multiple projects related to Singapore
+Smart Nation Initiatives.
+• Provision of Aerial LiDAR and Imagery Mapping Services and the creation, Delivery and
+Integration of 3D Digital Models of Singapore.
+o Modelling of buildings using Nverse.
+• The Supply of a Mobile LiDAR & Imagery Mapping System and the Supply of Services for
+the Creation, Delivery and Integration of 3D Digital Models of Singapore.
+o QC point cloud data and Capturing of City furniture using MicroStation and TopoDOT.
+• Provision of Aerial Imagery & LiDAR Mapping for Updating and enhancement of 3D
+Digital Models of Singapore
+o Classification and QC of point cloud data using Elastic AAM.
+o Imagery editing using Photoshop.
+• Services for Building of Digital Unitised Model for HDB Blocks in HDB Towns
+o Assist Project Manager in setting workflow and task management.
+o Modeling HDB blocks base of architecture plans
+Mar 2013 - Freelance Graphic designer
+May 2015 Create graphical elements for the clients. Mainly advertisement for F&B companies.
+Sep 2012 - Training Material Engineer, FUGRO SUBSEA TECHNOLOGIES PTE LTD
+Mar 2013 Using CG images and photos to create interactive training material using flash.
+Jun 2011 - Personal Assistant, FUGRO SUBSEA TECHNOLOGIES PTE LTD
+Aug 2012 Assist the Managing director and different department heads with various duties.
+Education
+Sep 2022 - Bachelor’s Degree in Computer Science, University of the People
+2005 - Diploma in Digital Entertainment Technology
+2008 Nanyang Polytechnic. GPA: 3.464
+Military Experience
+Jun 2009 - MRF Trooper and Instructor, MEDICAL RESPONSE FORCE
+Jun 2010 To provide medical aid in an event of Chemical, Biological or Radiological attack.
+To train and instruct the next generation of troopers.
+[PG_END]

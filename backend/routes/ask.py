@@ -49,6 +49,9 @@ def ask_new(
     conv_create = ConversationCreate(user_id=current_user.id, title=short_title)
     conversation = db.conversationDB.insert_conversation(conv_create)
 
+    elapsed = perf_counter() - start_time
+    preview["answer_text"] += f"\n\n[Processed in {elapsed:.3f} seconds]"
+
     # Save the question
     qwc = save_question(
         question_text=payload.question,
@@ -56,10 +59,6 @@ def ask_new(
         db=db,
         preview_data=preview
     )
-
-    # Append processing time to the answer
-    elapsed = perf_counter() - start_time
-    qwc.answer += f"\n\n[Processed in {elapsed:.3f} seconds]"
 
     return qwc
 
@@ -91,6 +90,9 @@ def ask_continue(
         faiss=faiss
     )
     
+    elapsed = perf_counter() - start_time
+    preview["answer_text"] += f"\n\n[Processed in {elapsed:.3f} seconds]"
+
     # 3. Save the question
     qwc = save_question(
         question_text=payload.question,
@@ -104,10 +106,6 @@ def ask_continue(
         conversation_id,
         datetime.now(timezone.utc)
     )
-
-    # Append processing time to the answer
-    elapsed = perf_counter() - start_time
-    qwc.answer += f"\n\n[Processed in {elapsed:.3f} seconds]"
 
     return qwc
 
@@ -155,7 +153,7 @@ def ask_question_preview(
     """
     q_hash = get_question_hash(question_text)
     existing_question = db.questionDB.select_question_by_hash(q_hash)
-
+    faiss_results = []
 
     # Determine answer
     if existing_question:
@@ -202,13 +200,17 @@ def save_question(
 
     # 2. Save question-chunk mappings
     question_chunks = []
-    for distance, chunk in preview_data["faiss_results"]:
+    for i, (distance, chunk) in enumerate(preview_data["faiss_results"]):
         snippet = build_chunk_reference_snippet(chunk, db, distance)
+        
+        citation_num = i + 1
+        final_snippet = f"[^{citation_num}]: {snippet}"
+        
         question_chunks.append(
             QuestionChunkBase(
                 question_id=question.id,
                 chunk_id=chunk.id,
-                snippet=snippet
+                snippet=final_snippet
             )
         )
     question_chunks_db = db.questionDB.insert_question_chunks(question_chunks)

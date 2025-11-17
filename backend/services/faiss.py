@@ -14,7 +14,7 @@ DATA_DIR = Path(__file__).parent.parent / "data"
 
 class FaissManager:
     _instance: "FaissManager | None" = None
-    DISTANCE_THRESHOLD = 1.0
+    DISTANCE_THRESHOLD = 0.85
 
     def __init__(
         self,
@@ -232,20 +232,18 @@ class FaissManager:
         Formats the retrieved chunks into a single, structured string for the LLM prompt.
         """
         context = ""
-        for i, (distance, chunk) in enumerate(faiss_results):
-            
+        for i, (_, chunk) in enumerate(faiss_results):
+
+            citation_num = i + 1
             filename = self.db.fileDB.select_file_by_id(chunk.file_id).filename
             header_info = f"{chunk.header}" if chunk.header else "No Header"
 
-            # Assumes ChunkBase object has 'text' and 'source_name' or similar attributes
             context += (
-                f"--- SOURCE {i+1} ---\n"
-                f"Filename: {filename}\n"
-                f"Top-level Page: {chunk.page}  (chunk may include additional [Page X] markers)\n"
-                f"Header Context: {header_info}\n"
-                f"Distance: {distance:.4f}\n"
-                f"-----------------------------\n"
+                f"--- SOURCE {citation_num} ---\n"
+                f"[^{citation_num}]: Source: {filename}, [Page {chunk.page}], [Header: {header_info}]\n"
+                f"--- TEXT ---\n"
             )
+            # Add the chunk text
             context += chunk.text.strip() + "\n\n"
         return context
 
@@ -277,22 +275,12 @@ class FaissManager:
         
         # 2. System Instruction (RAG Prompt Engineering)
         system_instruction = (
-            "You are expert RAG assistant.\n"
-            "Answer QUESTION strictly using only procided CONTEXT.\n"
-            "CONTEXT SOURCE chunks include annotations tags like:\n"
-            "    [Page X]\n"
-            "    [Header: A > B]\n\n"
+            "You: RAG assistant Answer QUESTION using only given CONTEXT\n"
+            "Numbered CONTEXT SOURCE chunks include annotations tags like: [Page X] [Header: A > B]\n"
             "Rules:\n"
-            "- Mark each factual statement with a superscript number like [^1], [^2], etc.\n"
-            "- Reuse the same number if the statement references a chunk/source already cited.\n"
-            "- At the end of the answer, list all sources in order of appearance:\n"
-            "  [^1]: Source: [filename], [Page X], [Header: A > B]\n"
-            "- Use the closest tag to the cited text; never invent pages or headers.\n"
+            "- Only mark the FIRST FACT with a superscript number corresponding to the SOURCE block used (e.g., [^1], [^2])\n"
             "- If CONTEXT lacks info, clearly say 'Not available in provided documents.'\n\n"
-            "Formatting instructions:\n"
-            "- Respond in Markdown.\n"
-            "- Use **bold** or *italic* if needed, and lists, code blocks, or tables where appropriate.\n"
-            "- Superscripts for citations must be rendered like [^1], [^2]."
+            "- Respond strictly in Markdown.\n"
         )
 
         # 3. Construct the Final Prompt

@@ -26,6 +26,10 @@ def chunk_annotated_text_file(
 
     def commit_chunk():
         nonlocal chunk_index, current_words
+
+        if len(current_words) <= overlap:
+            return
+        
         if not current_words:
             return
         
@@ -69,12 +73,10 @@ def chunk_annotated_text_file(
             continue
 
         if line.startswith("[PG:"):
-            commit_chunk()
             page = int(line[4:-1])  # extract number
             continue
 
         if line.startswith("[PG_END]"):
-            commit_chunk()
             continue
 
         if line.startswith("[H1:"):

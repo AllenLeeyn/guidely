@@ -56,8 +56,14 @@ export default function Chat({ user, setUser }) {
 
         setMessages(chatMessages);
         setLoading(false);
-      } catch (err) {
-        setError(err.message);
+      }  catch (err) {
+        console.error("Failed to load conversation:", err);
+        setError("Failed to load conversation. Please try again.");
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: "⚠ Error: Failed to load conversation from server." },
+        ]);
+      } finally {
         setLoading(false);
       }
     }
@@ -100,8 +106,10 @@ export default function Chat({ user, setUser }) {
           
         } catch (err) {
           console.error("Failed to send message:", err);
-          // Optionally alert the user or append an error message
-          setMessages((prev) => [...prev, { role: "assistant", content: `Error: Failed to get response from server: ${err.message}` }]);
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: `⚠ Error: Failed to get response from server. ${err.message}` },
+          ]);
         } finally {
           setIsSending(false);
         }
@@ -119,6 +127,7 @@ return (
         <h1>GuideLY</h1>
         {user && (
           <div className="top-bar-actions">
+            <button onClick={() => navigate("/profile")}>Back to Profile</button>
             <button onClick={handleLogout}>Logout</button>
           </div>
         )}
@@ -130,14 +139,26 @@ return (
           <div
             key={index}
             className={`chat-message ${
-              msg.role === "user" ? "user-message" : "assistant-message"
+              msg.role === "user"
+                ? "user-message"
+                : msg.role === "assistant"
+                ? "assistant-message"
+                : msg.role === "error"
+                ? "error-message"
+                : ""
             }`}
           >
-            {/* The dangerouslySetInnerHTML is required to render the markdown formatting (like **Sources Used:**, *, and ---) */}
-            <div className="bubble" dangerouslySetInnerHTML={{ __html: marked.parse(msg.content) }} />
+            {/* Render markdown only for assistant and error messages */}
+            {msg.role === "assistant" || msg.role === "error" ? (
+              <div
+                className="bubble"
+                dangerouslySetInnerHTML={{ __html: marked.parse(msg.content) }}
+              />
+            ) : (
+              <div className="bubble">{msg.content}</div>
+            )}
           </div>
         ))}
-        {/* Scroll reference point */}
         <div ref={messagesEndRef} />
       </div>
 

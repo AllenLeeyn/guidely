@@ -248,11 +248,16 @@ setx GEMINI_API_KEY "your_api_key_here"
 ```
 After setx, restart the terminal to pick up the variable.
 [H2: Limitations]
-- Optimized for small to medium document sets; performance may degrade with very large datasets (hundreds of files is ideal).
-- In-memory FAISS index limits dataset size by available RAM.
-- Basic text extraction may not perfectly capture complex formatting or headings.
-- No processing for images, tables, or non-text content.
-- Limited by Google genai API capabilities and pricing. Costs may accrue with heavy usage.
-- Bandwidth and latency subject to Google genai API performance.
-- No elaborate handling of editing and updating of documents. When a document is edited and re-indexed, old answers may still reference outdated content.
+### Data and Indexing Constraints
+- Dataset Size: The system is optimized for small to medium document sets (e.g., hundreds of files). Performance may degrade with very large, multi-terabyte datasets.
+- Memory Dependency: The current in-memory FAISS index strictly limits the maximum dataset size by the available RAM on the host machine. Scaling for very large datasets requires persistent indexing and dynamic loading of index partitions, typically using disk-based ANN structures (like Faiss on disk, HNSW stored externally, or specialized vector databases) to manage data that exceeds memory capacity.
+- Input Quality: Basic text extraction may not perfectly capture complex visual elements (e.g., tables, figures) or logical document structure (e.g., deeply nested headings), potentially leading to suboptimal chunking.
+- Media Support: There is no processing for non-textual content such as images, tables, or video files.
+### Update and Maintenance Overhead
+- Document Update Overhead: While document edits are fully handled by deleting, re-chunking, and re-indexing the old version, this process is computationally intensive and introduces brief unavailability for the specific document during the index rebuild.
+- Cache Staleness Risk: Although document version tracking is implemented, the system currently relies on simple question-hash matching for caching. When a document is re-indexed, old, cached answers may become factually stale or incorrect if the underlying source data has changed. To ensure accuracy, the cache for the re-indexed document must be manually invalidated or flushed, as there is currently no automatic version validation performed when retrieving a cached answer.
+### Generative AI Dependencies
+- API Performance and Cost: The system is limited by the Google GenAI API's capabilities, bandwidth, and latency.
+- Cost/Quality Trade-off: The use of Gemini 2.5 Flash-Lite ensures low-cost scaling and ultra-low latency, but this prioritization comes with a reduced peak performance on highly complex reasoning or multi-step synthesis tasks compared to the larger Flash or Pro models.
+- Latent Reliability Issues: The system is subject to external API performance fluctuations (e.g., rate limits, server traffic). Flash-Lite, being highly compressed, may occasionally produce less reliable or truncated output under peak load or with high complexity.
 [PG_END]
