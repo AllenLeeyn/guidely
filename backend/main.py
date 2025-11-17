@@ -5,6 +5,7 @@ from pathlib import Path
 import os
 
 from models.db import DatabaseManager
+from models.user import UserCreate
 from services.faiss import FaissManager
 
 from routes import auth
@@ -21,6 +22,25 @@ frontend_path = Path(__file__).parent.parent / "frontend" / "dist"
 
 # Initialize DatabaseManager
 db_manager = DatabaseManager(db_path=db_path, schema_path=schema_path)
+
+admin_username = os.getenv("ADMIN_USERNAME", "admin")
+admin_email = os.getenv("ADMIN_EMAIL", "admin@example.com")
+admin_password = os.getenv("ADMIN_PASSWORD", "admin123")  # Change in prod!
+
+existing_admin = db_manager.userDB.select_user_by_username_or_email(admin_username, admin_email)
+
+if not existing_admin:
+    admin_user = UserCreate(
+        username=admin_username,
+        email=admin_email,
+        password=admin_password,
+        user_type="admin",
+        is_active=True
+    )
+    db_manager.userDB.insert_user(admin_user)
+    print(f"Admin user created: {admin_username} / {admin_email}")
+else:
+    print(f"Admin user already exists: {existing_admin.username}")
 
 # Initialize FaissManager
 faiss_manager = FaissManager(

@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS questions (
     question TEXT NOT NULL,
     answer TEXT NOT NULL,
     vector_id TEXT,
-    content_hash TEXT NOT NULL UNIQUE,
+    content_hash TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(conversation_id) REFERENCES conversations(id)
 );
