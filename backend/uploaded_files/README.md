@@ -1,4 +1,5 @@
 # Guidely
+- Allen [@AllenLeeyn](https://github.com/AllenLeeyn)
 
 ## Overview
 **Guidely** is RAG system (Retrieval-Augmented Generation) designed to answer questions in plain language while citing the internal sources of information. It features a **React/Vite** frontend, a **FastAPI** backend and a **Google genai API** for embedding and response generation. This tool is ideal for building an internal knowledge assistant that helps users find information quickly and accurately from documents such as policies, guides, and FAQs.
@@ -264,7 +265,7 @@ export GEMINI_API_KEY="your_api_key_here"
 3. eload:
 ```
 source ~/.bashrc
-# or
+ or
 source ~/.zshrc
 ```
 
@@ -289,6 +290,3 @@ After setx, restart the terminal to pick up the variable.
 - Limited by Google genai API capabilities and pricing. Costs may accrue with heavy usage.
 - Bandwidth and latency subject to Google genai API performance.
 - No elaborate handling of editing and updating of documents. When a document is edited and re-indexed, old answers may still reference outdated content.
-
-## Author
-- Allen [@AllenLeeyn](https://github.com/AllenLeeyn)

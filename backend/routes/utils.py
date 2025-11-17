@@ -99,13 +99,13 @@ def get_file_or_404(
         raise HTTPException(status_code=404, detail="File not found")
     return file_record
 
-def build_chunk_reference_snippet(chunk: ChunkBase, db: DatabaseManager) -> str:
+def build_chunk_reference_snippet(chunk: ChunkBase, db: DatabaseManager, distance: float) -> str:
     """
     Build a human-readable snippet that includes:
     - filename
     - header path
     - page number
-    - first 200 preview characters
+    - distance from FAISS
     """
     file_record = db.fileDB.select_file_by_id(chunk.file_id)
     filename = file_record.filename if file_record else "unknown_file"
@@ -113,4 +113,4 @@ def build_chunk_reference_snippet(chunk: ChunkBase, db: DatabaseManager) -> str:
     header_str = chunk.header or ""
     page_str = f"Page {chunk.page}" if chunk.page else ""
 
-    return f"{filename} | {header_str} | {page_str}"
+    return f"{filename} | {header_str} | {page_str} | distance={distance:.4f}"

@@ -235,11 +235,17 @@ class FaissManager:
         for i, (distance, chunk) in enumerate(faiss_results):
             
             filename = self.db.fileDB.select_file_by_id(chunk.file_id).filename
-            page_info = f" (Page {chunk.page})" if chunk.page is not None else ""
             header_info = f"{chunk.header}" if chunk.header else "No Header"
 
             # Assumes ChunkBase object has 'text' and 'source_name' or similar attributes
-            context += f"--- {filename}{page_info} | Header: {header_info} | Distance: {distance:.4f} ---\n"
+            context += (
+                f"--- SOURCE {i+1} ---\n"
+                f"Filename: {filename}\n"
+                f"Top-level Page: {chunk.page}  (chunk may include additional [Page X] markers)\n"
+                f"Header Context: {header_info}\n"
+                f"Distance: {distance:.4f}\n"
+                f"-----------------------------\n"
+            )
             context += chunk.text.strip() + "\n\n"
         return context
 
@@ -262,26 +268,36 @@ class FaissManager:
         context_str = self.format_context_for_llm(faiss_results)
         
         history_str = ""
+        """ 
         if history:
             # Assuming 'history' contains objects with 'question' and 'answer' attributes
             for q in history:
                 history_str += f"USER: {q.question}\nASSISTANT: {q.answer}\n"
+        """
         
         # 2. System Instruction (RAG Prompt Engineering)
         system_instruction = (
-            "You are an expert Retrieval-Augmented Generation (RAG) assistant. "
-            "Answer the user's QUESTION strictly using the information in CONTEXT and HISTORY. "
-            "For every statement you make, explicitly indicate which chunk(s) support it "
-            "using the metadata format: [filename, page, header, distance]. "
-            "Do NOT mention chunk index. "
-            "If the question cannot be answered using the provided context, say clearly "
-            "that the information is not available in the documents."
+            "You are expert RAG assistant.\n"
+            "Answer QUESTION strictly using only procided CONTEXT.\n"
+            "CONTEXT SOURCE chunks include annotations tags like:\n"
+            "    [Page X]\n"
+            "    [Header: A > B]\n\n"
+            "Rules:\n"
+            "- Mark each factual statement with a superscript number like [^1], [^2], etc.\n"
+            "- Reuse the same number if the statement references a chunk/source already cited.\n"
+            "- At the end of the answer, list all sources in order of appearance:\n"
+            "  [^1]: Source: [filename], [Page X], [Header: A > B]\n"
+            "- Use the closest tag to the cited text; never invent pages or headers.\n"
+            "- If CONTEXT lacks info, clearly say 'Not available in provided documents.'\n\n"
+            "Formatting instructions:\n"
+            "- Respond in Markdown.\n"
+            "- Use **bold** or *italic* if needed, and lists, code blocks, or tables where appropriate.\n"
+            "- Superscripts for citations must be rendered like [^1], [^2]."
         )
 
         # 3. Construct the Final Prompt
         prompt = (
             f"--- SYSTEM INSTRUCTION ---\n{system_instruction}\n\n"
-            f"--- CONVERSATION HISTORY ---\n{history_str}\n\n"
             f"--- CONTEXT (Retrieved Documents) ---\n{context_str}\n\n"
             f"--- QUESTION ---\n{question}"
         )
@@ -289,7 +305,7 @@ class FaissManager:
         # 4. Call the Gemini API
         try:
             response = self.client.models.generate_content(
-                model='gemini-2.5-flash', # Recommended for low-latency RAG
+                model='gemini-2.5-flash-lite', # Recommended for low-latency RAG
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     temperature=0.1, # Low temperature for factual, grounded answers
@@ -300,4 +316,4 @@ class FaissManager:
         except Exception as e:
             # Log the error for debugging purposes
             print(f"Gemini API Error in generate_answer: {e}")
-            return "An error occurred while communicating with the AI model."
+            raise RuntimeError(f"Gemini API Error: {e}")

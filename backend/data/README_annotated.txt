@@ -1,6 +1,7 @@
 [FILE: README.md]
 [PG: 1]
 [H1: Guidely]
+- Allen [@AllenLeeyn](https://github.com/AllenLeeyn)
 [H2: Overview]
 **Guidely** is RAG system (Retrieval-Augmented Generation) designed to answer questions in plain language while citing the internal sources of information. It features a **React/Vite** frontend, a **FastAPI** backend and a **Google genai API** for embedding and response generation. This tool is ideal for building an internal knowledge assistant that helps users find information quickly and accurately from documents such as policies, guides, and FAQs.
 Guidely provides a modern interface powered by:
@@ -12,17 +13,17 @@ Guidely provides a modern interface powered by:
 ### Program Flow
 ```
 Admin uploads document(s)
-      ↓
+↓
 Converts files to .txt and annotates for chunking
-      ↓
+↓
 chunk, embed, index and store data in FAISS + SQLite
-      ↓
+↓
 User asks a question
-      ↓
+↓
 Embed question and retrieve top-k chunks
-      ↓
+↓
 Send retrieved chunks + question sent to the LLM
-      ↓
+↓
 Return LLM Response with references to user
 ```
 ### What is Retrieval-Augmented Generation (RAG)?
@@ -101,33 +102,33 @@ The architecture intentionally supports easy swapping of embedding/LLM providers
 ### Logic Layers
 Below is a simple diagram illustrating the main logic layers and their separation of concerns:
 ```
-            ┌──────────────┐
-            │   Frontend   │
-            │  (React/Vite)│
-            └──────┬───────┘
-                   │ HTTP/JSON
-                   ▼
-           ┌──────────────────┐
-           │    FastAPI       │
-           │  (Controllers)   │
-           └──────┬───────────┘
-                  │ calls
-                  ▼
-           ┌──────────────────┐
-           │   Service Layer  │
-           │ (RAG Pipeline)   │
-           │ - Text extraction│
-           │ - Chunking       │
-           │ - Embeddings     │
-           │ - FAISS search   │
-           │ - LLM synthesis  │
-           └──────┬───────────┘
-                  │ DB reads/writes
-                  ▼
-           ┌───────────────────┐
-           │   Model Layer     │
-           │  (SQLite + FAISS) │
-           └───────────────────┘
+┌──────────────┐
+│   Frontend   │
+│  (React/Vite)│
+└──────┬───────┘
+│ HTTP/JSON
+▼
+┌──────────────────┐
+│    FastAPI       │
+│  (Controllers)   │
+└──────┬───────────┘
+│ calls
+▼
+┌──────────────────┐
+│   Service Layer  │
+│ (RAG Pipeline)   │
+│ - Text extraction│
+│ - Chunking       │
+│ - Embeddings     │
+│ - FAISS search   │
+│ - LLM synthesis  │
+└──────┬───────────┘
+│ DB reads/writes
+▼
+┌───────────────────┐
+│   Model Layer     │
+│  (SQLite + FAISS) │
+└───────────────────┘
 ```
 ### Project structure
 Below is the high-level project structure for Guidely:
@@ -233,7 +234,7 @@ export GEMINI_API_KEY="your_api_key_here"
 3. eload:
 ```
 source ~/.bashrc
-[H1: or]
+or
 source ~/.zshrc
 ```
 #### Windows (PowerShell)
@@ -254,6 +255,4 @@ After setx, restart the terminal to pick up the variable.
 - Limited by Google genai API capabilities and pricing. Costs may accrue with heavy usage.
 - Bandwidth and latency subject to Google genai API performance.
 - No elaborate handling of editing and updating of documents. When a document is edited and re-indexed, old answers may still reference outdated content.
-[H2: Author]
-- Allen [@AllenLeeyn](https://github.com/AllenLeeyn)
 [PG_END]

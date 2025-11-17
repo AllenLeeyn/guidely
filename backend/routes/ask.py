@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import List
 from datetime import datetime, timezone
+from time import perf_counter
+import hashlib
 
 from models.db import DatabaseManager
 from models.user import User
@@ -30,58 +32,36 @@ def ask_new(
     db: DatabaseManager = Depends(DatabaseManager.get),
     faiss: FaissManager = Depends(FaissManager.get)
 ):
+    start_time = perf_counter()
+
     if not payload.question.strip():
         raise HTTPException(400, "Question cannot be empty")
 
-    # 1. Create a new conversation
-    conv_create = ConversationCreate(user_id=current_user.id)
+    preview = ask_question_preview(
+        question_text=payload.question,
+        db=db,
+        faiss=faiss
+    )
+
+    # Create new conversation
+    raw_title = payload.question.strip()
+    short_title = raw_title[:120] + ("…" if len(raw_title) > 120 else "")
+    conv_create = ConversationCreate(user_id=current_user.id, title=short_title)
     conversation = db.conversationDB.insert_conversation(conv_create)
 
-    # 2. Search for relevant chunks
-    faiss_results = faiss.search(payload.question, k=3)
-
-    # 3. ask llm
-    if not faiss_results:
-        answer = "No relevant source found."
-    else:
-        answer = faiss.generate_answer(
-            question=payload.question,
-            faiss_results=faiss_results
-        )
-
-    # 4. Sace question
-    question_create = QuestionCreate(
+    # Save the question
+    qwc = save_question(
+        question_text=payload.question,
         conversation_id=conversation.id,
-        question=payload.question,
-        answer=answer
-    )
-    question = db.questionDB.insert_question(question_create)
-
-    # 5. Save question-chunk mappings
-    chunks_to_insert = []
-    question_chunks = []
-    for _, chunk in faiss_results:
-        snippet = build_chunk_reference_snippet(chunk, db)
-        question_chunk_base = QuestionChunkBase(
-            question_id=question.id,
-            chunk_id=chunk.id,
-            snippet=snippet
-        )
-        chunks_to_insert.append(question_chunk_base)
-    db.questionDB.insert_question_chunks(chunks_to_insert)
-
-    # 6. Return QuestionWithChunks
-    return QuestionWithChunks(
-        id=question.id,
-        conversation_id=question.conversation_id,
-        question=question.question,
-        answer=question.answer,
-        content_hash=question.content_hash,
-        vector_id=question.vector_id,
-        created_at=question.created_at,
-        chunks=question_chunks
+        db=db,
+        preview_data=preview
     )
 
+    # Append processing time to the answer
+    elapsed = perf_counter() - start_time
+    qwc.answer += f"\n\n[Processed in {elapsed:.3f} seconds]"
+
+    return qwc
 
 # --------------------------
 # POST /ask/{conversation_id}
@@ -94,65 +74,43 @@ def ask_continue(
     db: DatabaseManager = Depends(DatabaseManager.get),
     faiss: FaissManager = Depends(FaissManager.get)
 ):
-    # 1. Get conversation
+    start_time = perf_counter()  # start timer
+
+    if not payload.question.strip():
+        raise HTTPException(status_code=400, detail="Question cannot be empty")
+
+    # 1. Get conversation and validate
     conversation = db.conversationDB.select_conversation_by_id(conversation_id)
     if not conversation or conversation.user_id != current_user.id:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
-    # 2. Retrieve conversation history for LLM context (optional)
-    history = db.questionDB.select_questions_by_conversation(conversation_id)
-
-    # 3. Search for relevant chunks
-    faiss_results = faiss.search(payload.question, k=3)
-
-    # 4. ask llm
-    if not faiss_results:
-        answer = "No relevant source found."
-    else:
-        answer = faiss.generate_answer(
-            question=payload.question,
-            faiss_results=faiss_results,
-            history=history
-        )
-
-    # 5. Save question
-    question_create = QuestionCreate(
-        conversation_id=conversation_id,
-        question=payload.question,
-        answer=answer
+    # 2. Generate preview (answer + FAISS results)
+    preview = ask_question_preview(
+        question_text=payload.question,
+        db=db,
+        faiss=faiss
     )
-    question = db.questionDB.insert_question(question_create)
+    
+    # 3. Save the question
+    qwc = save_question(
+        question_text=payload.question,
+        conversation_id=conversation_id,
+        db=db,
+        preview_data=preview
+    )
 
-    # 6. Save question-chunk mappings
-    chunks_to_insert = []
-    question_chunks = []
-    for _, chunk in faiss_results:
-        snippet = build_chunk_reference_snippet(chunk, db)
-        question_chunk_base = QuestionChunkBase(
-            question_id=question.id,
-            chunk_id=chunk.id,
-            snippet=snippet
-        )
-        chunks_to_insert.append(question_chunk_base)
-    db.questionDB.insert_question_chunks(chunks_to_insert)
-
-    # 7. Update conversation last_activity
+    # 4. Update conversation last activity
     db.conversationDB.update_conversation_last_activity(
         conversation_id,
         datetime.now(timezone.utc)
     )
 
-    # 8. Return QuestionWithChunks
-    return QuestionWithChunks(
-        id=question.id,
-        conversation_id=question.conversation_id,
-        question=question.question,
-        answer=question.answer,
-        content_hash=question.content_hash,
-        vector_id=question.vector_id,
-        created_at=question.created_at,
-        chunks=question_chunks
-    )
+    # Append processing time to the answer
+    elapsed = perf_counter() - start_time
+    qwc.answer += f"\n\n[Processed in {elapsed:.3f} seconds]"
+
+    return qwc
+
 
 # ----------------------------
 # GET /api/conversation/{conversation_id}
@@ -179,3 +137,89 @@ def get_conversation_history(
             questions_with_chunks.append(q_with_chunks)
 
     return questions_with_chunks
+
+def get_question_hash(question_text: str) -> str:
+    normalized = question_text.strip()
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+def ask_question_preview(
+    question_text: str,
+    db: DatabaseManager,
+    faiss: FaissManager
+) -> dict:
+    """
+    Generate answer and search results without saving anything to DB.
+    Returns:
+        - answer_text: str
+        - faiss_results: list of (distance, chunk)
+    """
+    q_hash = get_question_hash(question_text)
+    existing_question = db.questionDB.select_question_by_hash(q_hash)
+
+
+    # Determine answer
+    if existing_question:
+        answer_text = existing_question.answer
+    else:
+        
+        # Search relevant chunks
+        faiss_results = faiss.search(question_text, k=3)
+
+        if not faiss_results:
+            answer_text = "No relevant source found."
+        else:
+            try:
+                answer_text = faiss.generate_answer(
+                    question=question_text,
+                    faiss_results=faiss_results
+                )
+            except RuntimeError as e:
+                raise HTTPException(status_code=503, detail=str(e))
+
+    return {
+        "answer_text": answer_text,
+        "faiss_results": faiss_results,
+        "question_hash": q_hash
+    }
+
+def save_question(
+    question_text: str,
+    conversation_id: int,
+    db: DatabaseManager,
+    preview_data: dict
+) -> QuestionWithChunks:
+    """
+    Save the question and associated chunks to the DB using preview data.
+    """
+    # 1. Save question
+    question_create = QuestionCreate(
+        conversation_id=conversation_id,
+        question=question_text,
+        answer=preview_data["answer_text"],
+        content_hash=preview_data["question_hash"]
+    )
+    question = db.questionDB.insert_question(question_create)
+
+    # 2. Save question-chunk mappings
+    question_chunks = []
+    for distance, chunk in preview_data["faiss_results"]:
+        snippet = build_chunk_reference_snippet(chunk, db, distance)
+        question_chunks.append(
+            QuestionChunkBase(
+                question_id=question.id,
+                chunk_id=chunk.id,
+                snippet=snippet
+            )
+        )
+    question_chunks_db = db.questionDB.insert_question_chunks(question_chunks)
+
+    return QuestionWithChunks(
+        id=question.id,
+        conversation_id=question.conversation_id,
+        question=question.question,
+        answer=question.answer,
+        content_hash=question.content_hash,
+        vector_id=question.vector_id,
+        created_at=question.created_at,
+        chunks=question_chunks_db
+    )

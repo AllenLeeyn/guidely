@@ -17,9 +17,10 @@ def chunk_annotated_text_file(
         raise FileNotFoundError(f"Annotated file not found: {annotated_path}")
 
     lines = annotated_path.read_text(encoding="utf-8").splitlines()
+
     chunks: List[ChunkBase] = []
-    current_words = []
-    current_headers = []
+    current_words: List[str] = []
+    current_headers: List[str] = [] 
     page: Optional[int] = None
     chunk_index = 0
 
@@ -27,17 +28,29 @@ def chunk_annotated_text_file(
         nonlocal chunk_index, current_words
         if not current_words:
             return
+        
         text = " ".join(current_words).strip()
         if not text:
             return
+        
+        header_str = " > ".join(current_headers) if current_headers else None
+
+        prefix = ""
+        if page:
+            prefix += f"[Page {page}]"
+        if header_str:
+            prefix += f" [Header: {header_str}]"
+
+        full_text = f"{prefix}\n{text}"
+
         chunks.append(
             ChunkBase(
                 file_id=file_id,
                 chunk_index=chunk_index,
-                text=text,
+                text=full_text,
                 size=len(text.split()),
                 page=page,
-                header=" > ".join(current_headers) if current_headers else None,
+                header=header_str,
             )
         )
         chunk_index += 1
@@ -52,24 +65,32 @@ def chunk_annotated_text_file(
             continue
 
         # Handle markers
+        if line.startswith("[FILE:"):
+            continue
+
         if line.startswith("[PG:"):
-            page = int(line.strip("[]").split(":")[1])
-            continue
-        elif line.startswith("[H1:"):
-            current_headers = [line.strip("[]")[4:].strip()]
-            continue
-        elif line.startswith("[H2:"):
             commit_chunk()
-            sub = line.strip("[]")[4:].strip()
-            if not current_headers:
-                current_headers = [sub]
-            elif len(current_headers) == 1:
-                current_headers.append(sub)
-            else:
-                current_headers[-1] = sub
-            current_words.extend(sub.split())
+            page = int(line[4:-1])  # extract number
             continue
-        elif line.startswith("[FILE:") or line.startswith("[PG_END]"):
+
+        if line.startswith("[PG_END]"):
+            commit_chunk()
+            continue
+
+        if line.startswith("[H1:"):
+            commit_chunk()
+            h1 = line[4:-1].strip()
+            current_headers = [h1]
+            continue
+
+        if line.startswith("[H2:"):
+            commit_chunk()
+            h2 = line[4:-1].strip()
+
+            if current_headers:
+                current_headers = [current_headers[0], h2]  # Keep H1, update H2
+            else:
+                current_headers = [h2]  # Rare case: missing H1
             continue
 
         # Add words

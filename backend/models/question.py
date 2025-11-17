@@ -123,7 +123,15 @@ class QuestionDB:
         rows = cursor.fetchall()
         chunks = [pydantic_from_row(QuestionChunk,row) for row in rows]
         return QuestionWithChunks(**question.model_dump(), chunks=chunks)
-
+    
+    def select_question_by_hash(self, content_hash: str) -> Optional[Question]:
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM questions WHERE content_hash=?", (content_hash,))
+        row = cursor.fetchone()
+        if row:
+            return pydantic_from_row(Question, row)
+        return None
+    
     # ---------- Update ----------
     def update_question_answer(self, question_id: int, answer: str) -> bool:
         cursor = self.conn.cursor()
