@@ -88,11 +88,12 @@ Persistent indexes with **Approximate Nearest Neighbor (ANN)** are strategies to
 - Pinecone: excellent managed service but cost was a deciding factor
 FAISS offered the best balance of simplicity, speed, and cost for a local-first RAG system.
 ### Choice of LLM
-Google GenAI was selected for:
-- A generous free tier
-- Predictable and cost-effective pricing
-- Straightforward Python SDK integration
-OpenAI was considered early in the project, but lack of a free tier and higher anticipated API costs made it less practical for continuous local development.
+The project chose **Google GenAI** for the Large Language Model (LLM) component primarily due to **cost-effectiveness** and **ease of use for development**.
+The specific reasons provided are:
+- **Generous Free Tier:** This is crucial for continuous local development and testing, allowing developers to iterate on the RAG pipeline without immediately incurring costs.
+- **Predictable and Cost-Effective Pricing:** This ensures that as the application scales or sees heavy usage, the operational costs remain transparent and manageable.
+- **Straightforward Python SDK Integration:** A simple and well-documented Software Development Kit (SDK) reduces development time and complexity.
+In contrast, OpenAI was ruled out early in the project because of the **lack of a free tier** and **higher anticipated API costs**, making it less practical for a local-first development environment.
 #### Implementation detail:
 LLM and embedding API calls are encapsulated within the `FaissManager` service.
 This means:
@@ -247,6 +248,48 @@ Permanently (every session):
 setx GEMINI_API_KEY "your_api_key_here"
 ```
 After setx, restart the terminal to pick up the variable.
+### Usage
+Guidely provides a simple development workflow using:
+```bash
+make run
+Building frontend...
+cd frontend && npm run build
+> frontend@0.0.0 build
+> vite build
+vite v7.2.2 building client environment for production...
+✓ 48 modules transformed.
+dist/index.html                   0.45 kB │ gzip:  0.29 kB
+dist/assets/index-CiLkVGEj.css    7.15 kB │ gzip:  1.85 kB
+dist/assets/index-B010lV47.js   279.08 kB │ gzip: 88.19 kB
+✓ built in 530ms
+Starting full stack app...
+cd backend && venv/bin/uvicorn main:app --reload
+INFO:     Will watch for changes in these directories: [...]
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [...]
+Admin user already exists: admin
+Initialized new FAISS index for source: 'README' (Vectors: 5)
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+```
+This means:
+- The frontend successfully built.
+- FastAPI is running with auto-reload enabled.
+- A default admin user was created (if it didn’t already exist).
+- FAISS initialized properly.
+After startup, open:
+- http://127.0.0.1:8000 (or whatever host/port uvicorn prints)
+- You will be greeted by a login page with a link to signup
+### Default Admin Account
+Guidely automatically creates an admin user on first startup (in main.py):
+```
+username: admin
+password: admin123
+```
+This behavior is purely for local development convenience.
+Developers are encouraged to:
+- Change these credentials
+- Or remove the auto-creation logic if deploying to production
 [H2: Limitations]
 ### Data and Indexing Constraints
 - Dataset Size: The system is optimized for small to medium document sets (e.g., hundreds of files). Performance may degrade with very large, multi-terabyte datasets.
