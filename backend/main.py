@@ -2,6 +2,7 @@ from fastapi import FastAPI, Depends
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pathlib import Path
+from dotenv import load_dotenv
 import os
 
 from models.db import DatabaseManager
@@ -13,6 +14,7 @@ from routes import profile
 from routes import files
 from routes import ask
 
+load_dotenv()
 app = FastAPI(title="Guidely App")
 
 # Paths

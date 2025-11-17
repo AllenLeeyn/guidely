@@ -1,6 +1,7 @@
 # Backend framework
 fastapi
 uvicorn
+python-dotenv
 
 # File uploads
 python-multipart

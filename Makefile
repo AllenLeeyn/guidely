@@ -58,7 +58,7 @@ backend-install:
 
 backend-run:
 	@echo "Starting FastAPI backend..."
-	cd $(BACKEND_DIR) && $(UVICORN) main:app --reload
+	source .env && cd $(BACKEND_DIR) && $(UVICORN) main:app --reload
 
 backend-freeze:
 	@echo "Freezing backend dependencies..."
@@ -80,7 +80,7 @@ install: backend-install frontend-install
 
 run: frontend-build
 	@echo "Starting full stack app..."
-	cd $(BACKEND_DIR) && $(UVICORN) main:app --reload
+	source .env && cd $(BACKEND_DIR) && $(UVICORN) main:app --reload
 
 clean: backend-clean frontend-clean
 	@echo "Cleaned both frontend and backend!"
