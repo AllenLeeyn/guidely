@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { getProfile, logoutUser, uploadFile, indexFile, askNew } from "../services/api";
+import { getProfile, logoutUser, uploadFile, indexFile, askNew,getMetrics } from "../services/api";
 import { useNavigate } from "react-router-dom";
 
 export default function ProfilePage({ user, setUser }) {
@@ -12,6 +12,9 @@ export default function ProfilePage({ user, setUser }) {
   const [uploading, setUploading] = useState(false);
   const [input, setInput] = useState("");
   const [askError, setAskError] = useState(null);
+
+  const [metrics, setMetrics] = useState(null);
+  const [metricsError, setMetricsError] = useState(null);
 
   const navigate = useNavigate();
 
@@ -26,6 +29,7 @@ export default function ProfilePage({ user, setUser }) {
 
         if (currentUser.user_type === "admin") {
           setFiles(currentUser.files || []);
+          loadMetrics();
         }
         setLoading(false);
 
@@ -111,6 +115,14 @@ export default function ProfilePage({ user, setUser }) {
     }
   };
 
+  const loadMetrics = async () => {
+    try {
+      const data = await getMetrics();
+      setMetrics(data);
+    } catch (err) {
+      setMetricsError(err.message);
+    }
+};
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error: {error}</p>;
   if (!user) return <p>Please log in</p>;
@@ -147,7 +159,7 @@ export default function ProfilePage({ user, setUser }) {
             ⚠ {askError}
           </div>
         )}
-        
+
         <div className="user-chat-section">
           <ul className="conversation-list">
             {conversations.length === 0 ? (
@@ -214,7 +226,73 @@ export default function ProfilePage({ user, setUser }) {
             </ul>
           </div>
         )}
-        
+
+        {user.user_type === "admin" && (
+          <div className="admin-metrics-section">
+            <h3>System Metrics</h3>
+
+            {metricsError && (
+              <p className="error">Error loading metrics: {metricsError}</p>
+            )}
+
+            {!metrics ? (
+              <p>Loading metrics...</p>
+            ) : (
+              <div className="metrics-grid">
+                <div className="metric-box">
+                  <h4>Users</h4>
+                  <p>{metrics.counts.users}</p>
+                </div>
+
+                <div className="metric-box">
+                  <h4>Files</h4>
+                  <p>{metrics.counts.files}</p>
+                </div>
+
+                <div className="metric-box">
+                  <h4>Chunks</h4>
+                  <p>{metrics.counts.chunks}</p>
+                </div>
+
+                <div className="metric-box">
+                  <h4>Questions</h4>
+                  <p>{metrics.counts.questions}</p>
+                </div>
+
+                <div className="metric-box">
+                  <h4>Conversations</h4>
+                  <p>{metrics.counts.conversations}</p>
+                </div>
+
+                {/* Relevance Metrics */}
+                <div className="metric-box">
+                  <h4>Relevance Metric</h4>
+                  <p>
+                    {metrics.relevance.relevance_percentage.toFixed(2)}%
+                  </p>
+                </div>
+
+                {/* Average Answer Time */}
+                <div className="metric-box">
+                  <h4>Average Answer Time</h4>
+                  <p>{metrics.average_answer_time_seconds.toFixed(2)} secs</p>
+                </div>
+              </div>
+            )}
+
+            {metrics && (
+              <div className="metrics-timestamp">
+                Last Updated: {new Date(metrics.timestamp).toLocaleString()}
+              </div>
+            )}
+            
+
+            <button onClick={loadMetrics} className="reload-btn">
+              Refresh Metrics
+            </button>
+          </div>
+        )}
+
       </div>
     </div>
   );

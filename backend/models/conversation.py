@@ -95,3 +95,7 @@ class ConversationDB:
         cursor.execute("DELETE FROM conversations WHERE id=?", (conversation_id,))
         self.conn.commit()
         return cursor.rowcount > 0
+
+    def count_conversations(self) -> int:
+        row = self.conn.execute("SELECT COUNT(*) FROM conversations").fetchone()
+        return row[0] if row else 0

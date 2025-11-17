@@ -181,3 +181,6 @@ class ChunkDB:
         self.conn.commit()
         return cursor.rowcount > 0
 
+    def count_chunks(self) -> int:
+        row = self.conn.execute("SELECT COUNT(*) FROM chunks").fetchone()
+        return row[0] if row else 0

@@ -266,12 +266,10 @@ class FaissManager:
         context_str = self.format_context_for_llm(faiss_results)
         
         history_str = ""
-        """ 
         if history:
             # Assuming 'history' contains objects with 'question' and 'answer' attributes
             for q in history:
                 history_str += f"USER: {q.question}\nASSISTANT: {q.answer}\n"
-        """
         
         # 2. System Instruction (RAG Prompt Engineering)
         system_instruction = (
@@ -286,6 +284,7 @@ class FaissManager:
         # 3. Construct the Final Prompt
         prompt = (
             f"--- SYSTEM INSTRUCTION ---\n{system_instruction}\n\n"
+            f"--- HISTORY (Previous exchanges) ---\n{history_str}\n\n"
             f"--- CONTEXT (Retrieved Documents) ---\n{context_str}\n\n"
             f"--- QUESTION ---\n{question}"
         )

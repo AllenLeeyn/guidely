@@ -228,3 +228,20 @@ export async function askContinue(conversationId, question) {
 
   return response.json(); // returns AskResponse
 }
+
+// ----------------------------
+// Get Application Metrics (Admin Only)
+// ----------------------------
+export async function getMetrics() {
+  const response = await fetch(`${API_URL}/auth/metrics`, {
+    method: "GET",
+    credentials: "include", // send admin session cookie
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to fetch metrics");
+  }
+
+  return response.json(); // returns { timestamp, counts: { users, files, chunks, questions, conversations }}
+}

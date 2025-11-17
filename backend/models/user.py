@@ -91,4 +91,7 @@ class UserDB:
         if pwd_context.verify(password, row["password_hash"]):
             return user
         return None
-
+    
+    def count_users(self) -> int:
+        row = self.conn.execute("SELECT COUNT(*) FROM users").fetchone()
+        return row[0] if row else 0

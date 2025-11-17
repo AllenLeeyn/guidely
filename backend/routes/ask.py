@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from typing import List
+from typing import List, Optional
 from datetime import datetime, timezone
 from time import perf_counter
 import hashlib
@@ -82,12 +82,15 @@ def ask_continue(
     conversation = db.conversationDB.select_conversation_by_id(conversation_id)
     if not conversation or conversation.user_id != current_user.id:
         raise HTTPException(status_code=404, detail="Conversation not found")
+    
+    history = db.questionDB.select_questions_by_conversation(conversation_id)
 
     # 2. Generate preview (answer + FAISS results)
     preview = ask_question_preview(
         question_text=payload.question,
         db=db,
-        faiss=faiss
+        faiss=faiss,
+        history=history
     )
     
     elapsed = perf_counter() - start_time
@@ -143,7 +146,8 @@ def get_question_hash(question_text: str) -> str:
 def ask_question_preview(
     question_text: str,
     db: DatabaseManager,
-    faiss: FaissManager
+    faiss: FaissManager,
+    history: Optional[list] = None
 ) -> dict:
     """
     Generate answer and search results without saving anything to DB.
@@ -169,7 +173,8 @@ def ask_question_preview(
             try:
                 answer_text = faiss.generate_answer(
                     question=question_text,
-                    faiss_results=faiss_results
+                    faiss_results=faiss_results,
+                    history=history
                 )
             except RuntimeError as e:
                 raise HTTPException(status_code=503, detail=str(e))

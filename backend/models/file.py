@@ -225,3 +225,7 @@ class FileDB:
         cursor.execute(query, values)
         self.conn.commit()
         return cursor.rowcount > 0
+    
+    def count_files(self) -> int:
+        row = self.conn.execute("SELECT COUNT(*) FROM files").fetchone()
+        return row[0] if row else 0

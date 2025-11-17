@@ -3,10 +3,11 @@ from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel
 from datetime import datetime, timezone
 import secrets
+from typing import Dict
 from models.db import DatabaseManager
 from models.session import SessionBase
 from models.user import UserCreate, User
-from routes.utils import get_current_user, get_current_user_optional, sanitize_input
+from routes.utils import get_current_user, get_current_user_optional, sanitize_input, require_admin
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -122,7 +123,51 @@ def check_session(current_user = Depends(get_current_user)):
         email=current_user.email,
         user_type=current_user.user_type
     )
-    
+
+class RelevanceMetrics(BaseModel):
+    total_questions: int
+    total_with_references: int
+    relevance_percentage: float
+
+class MetricsCounts(BaseModel):
+    users: int
+    files: int
+    chunks: int
+    questions: int
+    conversations: int
+
+class MetricsResponse(BaseModel):
+    timestamp: str
+    counts: MetricsCounts
+    relevance: RelevanceMetrics
+    average_answer_time_seconds: float
+
+@router.get("/metrics", response_model=MetricsResponse)
+def metrics(
+    db: DatabaseManager = Depends(DatabaseManager.get),
+    current_user: User = Depends(get_current_user)
+) -> Dict[str, dict]:
+    require_admin(current_user)
+    relevance_metric = db.questionDB.get_relevance_metric()
+    average_answer_time = db.questionDB.calculate_average_answer_time()
+
+    return {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "counts": {
+            "users": db.userDB.count_users(),
+            "files": db.fileDB.count_files(),
+            "chunks": db.chunkDB.count_chunks(),
+            "questions": db.questionDB.count_questions(),
+            "conversations": db.conversationDB.count_conversations()
+        },
+        "relevance": {
+            "total_questions": relevance_metric["total_questions"],
+            "total_with_references": relevance_metric["total_with_references"],
+            "relevance_percentage": relevance_metric["relevance_percentage"]
+        },
+        "average_answer_time_seconds": average_answer_time 
+    }
+
 # ----------------------------
 # Signup Route (default user_type='user')
 # ----------------------------
