@@ -1,73 +1,259 @@
 [FILE: README.md]
 [PG: 1]
-[H1: smart_road]
-[H2: Introduction]
-This Rust project simulates a smart intersection system designed to manage the flow of autonomous vehicles (AVs). The simulation uses a Crossing Manager that assigns time slots to approaching vehicles, coordinating their movements to safely and efficiently cross the intersection without collisions.
-Instead of relying on traditional traffic signals, the Crossing Manager divides the intersection’s conflict area into collision zones. Vehicles are given specific entry times into these zones, ensuring that no two vehicles occupy the same zone at the same time. This models how future AV-dominated road systems could operate using precise timing and spatial awareness.
-The project is implemented in Rust with real-time visualization using SDL2, providing an interactive view of the system’s behavior.
-[H2: Prerequisites]
-- Rust and Cargo installed. Follow instructions at https://www.rust-lang.org/tools/install
-- [SDL2 libraries installed](./sdl2-setup.md). See below for setup instructions.
-- Download or clone this repository https://github.com/AllenLeeyn/smart_road
-[H2: Running the Simulation]
-1. Navigate to the project directory:
-   ```bash
-    cd smart_road
-   ```
-2. Build and run the project using Cargo:
-   ```bash
-    cargo run
-   ```
-[H2: User Guide]
-![Watch demo](./example.gif)
-- The simulation window will open, displaying the intersection and vehicles.
-- To generate a new vehicle, press the the appropriate key:
-  - `W` | `Arrow Up`: Spawn a vehicle at the bottom heading North
-  - `A` | `Arrow Left`: Spawn a vehicle at the right heading West
-  - `S` | `Arrow Down`: Spawn a vehicle at the top heading South
-  - `D` | `Arrow Right`: Spawn a vehicle at the left hading East
-  - `R`: Spawn a vehicle at a random direction
-  - Press `Esc` to show the stats of the simulation. Press `Esc` again to stop simulation.
-- Each road (direction) has three route (lanes): turn left, go straight, turn right. Vehicles are randomly assigned a route when spawned. Different color vehicle represent different routes:
-    - `Red`: Turn right
-    - `Saffron`: Go straight
-    - `Lavender`: Turn left
-- bounding box of vehicles and zones are shown for debugging purposes.
-    - For vehicle:
-        - `Yellow`: approaching/ waiting
-        - `Blue`: crossing/ exited
-        - `Red`: braking
-    - For zones:
-        - `Green`: free
-        - `Purple`: reserved
-        - `Red`: occupied
-- When a collision is detected, the vehicles will stop moving.
-- Stats displayed when pressing `Esc`:
-    - `Vehicles crossed`: number of vehicles that reached the other side of the intersection
-    - `Collisions`: number of collisions detected (should be 0)
-    - `Near misses`: number of times brakes are applied to avoid collision
-    - `Max Speed`: maximum speed (px/sec) reached by any vehicle
-    - `Min Speed`: minimum speed (px/sec) reached by any vehicle
-    - `Average Speed`: average speed (px/sec) of all vehicles
-    - `Max time in intersection`: maximum time (sec) taken by any vehicle to cross the intersection
-    - `Min time in intersection`: minimum time (sec) taken by any vehicle to cross the intersection
-    - `Average time in intersection`: average time (sec) taken by all vehicles to cross the intersection
-[H2: Limitations & Disclaimer]
-This simulation makes several simplifying assumptions to focus on demonstrating time-slot based intersection control. As such, it does not fully reflect real-world traffic dynamics:
-### Vehicle Behavior
-- **Constant Speed in Intersection**: Once an AV enters the intersection, it maintains a constant speed. This assumes the AV has already accelerated to its desired speed at the entry point of the intersection. In a real-world scenario, AVs may dynamically adjust their speed based on road conditions, other vehicles, or sensor feedback, but such behavior is beyond the scope of this simulation.
-- **No Curved Turns**: Vehicles perform instant 90-degree turns instead of realistic curved turning paths. This design choice follows the example specification and is assumed to be acceptable within the project’s scope. Curved turns could be simulated by reserving additional zones along an arc.
-### Vehicle Characteristics
-- **Uniform Vehicle Size**: All vehicles have the same dimensions. While supporting different sizes is possible, the time-slot and zone allocation logic would need further abstraction and adaptation to handle varied lengths or widths safely.
-### Environment Constraints
-- **No Pedestrians or Mixed Traffic**: The simulation handles only autonomous vehicles. There are no pedestrians, bicycles, human-driven vehicles, or traffic signals.
-- **Single Intersection Only**: The simulation models only a single 4-way intersection. Expanding this to a city grid or multiple connected intersections would require major architectural changes.
-### Challenges
-- **Stratgy**: We tried two different strategies (time slot allocation and a yielding system) before settling on one.
-- **Speed calculation and time slot calculation missmatch**: We originally handle speed calculation/ position update with px/frames. But time slot allocation is done using duration based on seconds. Under ideal scenario where frames are updated consistently at 60fps, this mismatch won't cause much problem. But a slight consistent drop in framerate for a few seconds is enough to cause the car to not update it position properly that result in a collision. We switch position update and speed to be time based.
-- **Animating curve turns**: Car struct x and y points to top left corner as that is how sdl2 `rect` is drawn. However, the rotation of the texture is around the center of the `rect`. This results in the texture drawn in an unintended location. The logical approach is to rewrite the car struct with methods to handle the bounding box tracking, rotation and texture drawing. But we attempted this at the later stage of the project and decided to focus on other projects.
-[H2: Collaborators]
+[H1: Guidely]
+[H2: Overview]
+**Guidely** is RAG system (Retrieval-Augmented Generation) designed to answer questions in plain language while citing the internal sources of information. It features a **React/Vite** frontend, a **FastAPI** backend and a **Google genai API** for embedding and response generation. This tool is ideal for building an internal knowledge assistant that helps users find information quickly and accurately from documents such as policies, guides, and FAQs.
+Guidely provides a modern interface powered by:
+- Semantic search (via FAISS)
+- Embeddings + LLM generation (via Google genai API)
+- Structured storage (SQLite)
+- Web UI (React/Vite)
+- FastAPI backend
+### Program Flow
+```
+Admin uploads document(s)
+      ↓
+Converts files to .txt and annotates for chunking
+      ↓
+chunk, embed, index and store data in FAISS + SQLite
+      ↓
+User asks a question
+      ↓
+Embed question and retrieve top-k chunks
+      ↓
+Send retrieved chunks + question sent to the LLM
+      ↓
+Return LLM Response with references to user
+```
+### What is Retrieval-Augmented Generation (RAG)?
+Retrieval-Augmented Generation (RAG) is a technique that enhances large language models (LLMs) by combining information retrieval with text generation.
+Instead of answering queries based solely on pre-existing training data, a RAG system:
+1. Retrieves relevant documents from a specified set (e.g., internal policies, manuals, FAQs, or databases)
+2. Generates answers grounded in those documents
+This allows LLMs to:
+- Access domain-specific or recent information not included in their training data
+- Reduce hallucinations, such as citing nonexistent policies or cases
+- Include source citations for transparency and verification
+- Avoid expensive retraining when new data is available
+In short, RAG blends the generative power of LLMs with the accuracy of targeted document retrieval.
+RAG was first formally introduced in research in 2020 and has since become a standard approach for knowledge-grounded AI systems, including internal assistants, chatbots, and customer support tools.
+[H2: Features]
+Guidely enables users to interact with company knowledge in a simple, intuitive way. **Only Admins** can upload documents and index them for semantic search, while **all users** can ask questions and receive concise answers with source references.
+To use Guidely, a user must first **log in** or **sign up** for an account.
+### Account Types
+Guidely supports two account types with different permissions **Admin** and **User**
+#### Admin Features
+Admins have full control over the document pipeline, including:
+- Upload documents in multiple formats: `.txt`, `.md`, `.pdf`, `.docx`, `.html`
+- Review and edit automatically generated annotated text files
+- Update or re-index files at any time after edits
+- Trigger indexing, which performs chunking, embedding, and vector storage
+#### User Features
+All users, including Admins, can:
+- Ask questions through the chat interface
+- View answers generated by the RAG system
+- See source references for each answer (file name, heading, or snippet)
+- Access conversation history to review past questions and answers
+Guidely’s design ensures that **Admins maintain the knowledge base**, while **all users can leverage it to quickly find accurate information**.
+### Supported Document Types
+Guidely currently supports the following document types for upload and indexing:
+- Plain Text (`.txt`)
+- Markdown (`.md`)
+- PDF (`.pdf`)
+- Microsoft Word (`.docx`)
+- HTML (`.html`)
+The uploaded documents are converted to raw text with annotation to mark headings and pages for better chunking and retrieval.
+However, depending on how the document is formatted, headings and other information may not be perfectly extracted. Admins can edit annotated text files before indexing to ensure accuracy.
+[H2: Technical Details]
+Guidely is designed to handle small to medium-sized document collections (not more than a few hundred files) and runs efficiently in a local or single-machine environment. The use of React, FastAPI and SQLite was chosen for their speed and ease of development.
+### Tech Stack
+- **Frontend**: React/ Vite
+- **Backend**: FastAPI
+- **Vector Database**: FAISS
+- **Embeddings & LLM**: Google genai API
+- **Relational Database**: SQLite
+### Vector Database (FAISS)
+FAISS was chosen for its:
+- Excellent performance in local environments
+- Simple Python integration
+- Mature support for vector similarity search
+Guidely currently uses **in-memory FAISS indexes** for simplicity.
+This provides fast lookups but has limitations:
+- Memory usage scales with the number and size of embeddings
+- In-memory design is not suitable for very large datasets
+Persistent indexes with **Approximate Nearest Neighbor (ANN)** are strategies to improve scalability and search speeds, but these are intentionally out of scope for this version.
+#### Why not Weaviate or Pinecone?
+- Weaviate: heavier local deployment, additional tooling required
+- Pinecone: excellent managed service but cost was a deciding factor
+FAISS offered the best balance of simplicity, speed, and cost for a local-first RAG system.
+### Choice of LLM
+Google GenAI was selected for:
+- A generous free tier
+- Predictable and cost-effective pricing
+- Straightforward Python SDK integration
+OpenAI was considered early in the project, but lack of a free tier and higher anticipated API costs made it less practical for continuous local development.
+#### Implementation detail:
+LLM and embedding API calls are encapsulated within the `FaissManager` service.
+This means:
+- Replacing Google GenAI with another provider requires changes in only one module
+- The rest of the system (controllers, chunking, DB, UI) remains unaffected
+The architecture intentionally supports easy swapping of embedding/LLM providers or vector databases in the future.
+### Logic Layers
+Below is a simple diagram illustrating the main logic layers and their separation of concerns:
+```
+            ┌──────────────┐
+            │   Frontend   │
+            │  (React/Vite)│
+            └──────┬───────┘
+                   │ HTTP/JSON
+                   ▼
+           ┌──────────────────┐
+           │    FastAPI       │
+           │  (Controllers)   │
+           └──────┬───────────┘
+                  │ calls
+                  ▼
+           ┌──────────────────┐
+           │   Service Layer  │
+           │ (RAG Pipeline)   │
+           │ - Text extraction│
+           │ - Chunking       │
+           │ - Embeddings     │
+           │ - FAISS search   │
+           │ - LLM synthesis  │
+           └──────┬───────────┘
+                  │ DB reads/writes
+                  ▼
+           ┌───────────────────┐
+           │   Model Layer     │
+           │  (SQLite + FAISS) │
+           └───────────────────┘
+```
+### Project structure
+Below is the high-level project structure for Guidely:
+```
+guidely/
+├── backend/
+│   ├── main.py                                 # FastAPI app entrypoint
+│   ├── requirements.txt                        # dependencies for python backend
+│   ├── guidely_api.db                          # Relation DB
+│   │
+│   ├── routes/                                 # FastAPI controllers (HTTP endpoints)
+│   │   ├── ask.py                              # Chat + RAG queries
+│   │   │   • POST /api/ask/new                 – create new conversation
+│   │   │   • POST /api/ask/{id}                – send message in existing conversation
+│   │   │   • GET  /api/ask/{id}                – fetch conversation history
+│   │   │
+│   │   ├── auth.py                             # Authentication layer
+│   │   │   • POST /api/auth/login
+│   │   │   • POST /api/auth/logout
+│   │   │   • POST /api/auth/signup
+│   │   │   • GET /api/auth/check
+│   │   │
+│   │   ├── files.py                            # File ingestion + indexing
+│   │   │   • POST /api/file/upload             – upload new file
+│   │   │   • POST /api/file/index/{file_id}    – index uploaded/ edited file
+│   │   │   • GET /api/file/edit/{file_id}      – get annotated content for editing
+│   │   │   • POST /api/file/edit/{file_id}     – save edited annotated content
+│   │   │
+│   │   ├── profile.py
+│   │   │   • GET /api/profile                  – get user profile
+│   │   │
+│   │   └── utils.py
+│   │
+│   ├── models/
+│   │   ├── chunk.py
+│   │   ├── conversation.py
+│   │   ├── db.py             # Initilizes the other models and hold their intances
+│   │   ├── file.py
+│   │   ├── question.py
+│   │   ├── session.py
+│   │   ├── user.py
+│   │   ├── utils.py
+│   │   └── guidely_api.sql   # DB schema
+│   │
+│   ├── services/
+│   │   └── annotation.db   # File text extraction (PDF, DOCX, HTML, etc.)
+│   │   └── chunking.db     # Splits text into chunks for embeddings
+│   │   └── faiss.py        # FAISS index + Google GenAI embeddings + calls
+│   │
+│   ├── uploaded_files/     # Raw uploaded files
+│   └── data/               # annotated txt files
+│
+├── frontend/
+│   ├── dist/               # Production build (served by FastAPI)
+│   ├── public/
+│   └── src/
+│       ├── pages/          # Main screens
+│       │   ├── chat.jsx
+│       │   ├── EditFile.jsx
+│       │   ├── Login.jsx
+│       │   ├── Profile.jsx
+│       │   └── Signup.jsx
+│       │
+│       ├── services/api.js # API wrapper for backend
+│       │
+│       ├── index.css       # global styles
+│       └── App.jsx         # App routing + layout
+│
+├── Makefile                # Setup, run, and clean commands
+└── README.md
+```
+[H2: Setup and Installation]
+Guidely includes a `Makefile` to simplify installation, environment setup, development, and running the full-stack application.
+Instead of manually creating virtual environments, installing npm packages, or running long commands, developers can use short Makefile tasks to streamline the workflow.
+### Prerequisites
+To use the `Makefile`, ensure the following tools are installed on your system:
+- Python 3.9+
+- npm / Node.js
+- make (Linux/macOS; optional on Windows)
+- Windows users: Make can be run via WSL, Git Bash, or the GNU Make port for Windows.
+The backend dependencies are managed by `requirements.txt`, and the frontend libraries are listed in `package.json`.
+### Makefile Commands
+The Makefile includes the following commands:
+- `make install`: Installs backend Python dependencies and frontend npm packages.
+- `make run`: Builds the frontend and starts the FastAPI with the bundled UI
+- `make clean`: Removes the backend virtual environenment and frontend node_modules.
+- `make help`: Displays all available commands.
+### Google GenAI API Key
+To use Guidely, you need a **Google genai API key**.
+The `genai.Client()` automatically picks up the API key from the environment variable `GEMINI_API_KEY`.
+Below are instructions to set this variable on different operating systems.
+#### macOS / Linux (bash, zsh)
+Temporarily (for the current terminal session):
+```
+export GEMINI_API_KEY="your_api_key_here"
+```
+Permanently (every terminal session):
+1. Open ~/.bashrc or ~/.zshrc in a text editor.
+2. Add:
+```
+export GEMINI_API_KEY="your_api_key_here"
+```
+3. eload:
+```
+source ~/.bashrc
+[H1: or]
+source ~/.zshrc
+```
+#### Windows (PowerShell)
+Temporarily (current session):
+```
+$env:GEMINI_API_KEY="your_api_key_here"
+```
+Permanently (every session):
+```
+setx GEMINI_API_KEY "your_api_key_here"
+```
+After setx, restart the terminal to pick up the variable.
+[H2: Limitations]
+- Optimized for small to medium document sets; performance may degrade with very large datasets (hundreds of files is ideal).
+- In-memory FAISS index limits dataset size by available RAM.
+- Basic text extraction may not perfectly capture complex formatting or headings.
+- No processing for images, tables, or non-text content.
+- Limited by Google genai API capabilities and pricing. Costs may accrue with heavy usage.
+- Bandwidth and latency subject to Google genai API performance.
+- No elaborate handling of editing and updating of documents. When a document is edited and re-indexed, old answers may still reference outdated content.
+[H2: Author]
 - Allen [@AllenLeeyn](https://github.com/AllenLeeyn)
-- Roope [@RuBoMa](https://github.com/RuBoMa)
-- Johannes [@JSundb](https://github.com/JSundb)
 [PG_END]

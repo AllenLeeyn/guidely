@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import List, Optional, Tuple, Dict
 
+import os
 import faiss
 import numpy as np
 from google import genai
@@ -18,15 +19,15 @@ class FaissManager:
     def __init__(
         self,
         db: DatabaseManager,
-        embedding_dim: int = 1536,
-        api_key: str | None = None
+        embedding_dim: int = 1536
     ):
         """
         db: your DatabaseManager instance
         embedding_dim: dimension of embedding vectors from Google GenAI
         """
+        api_key = os.getenv("GEMINI_API_KEY")
         if not api_key:
-            raise ValueError("GENAI_API_KEY must be provided to FaissManager")
+            raise ValueError("Missing GEMINI_API_KEY environment variable!")
         
         self.db = db
         self.embedding_dim = embedding_dim
@@ -179,7 +180,7 @@ class FaissManager:
 
         # Sort by ascending distance
         results.sort(key=lambda x: x[0])
-        return results
+        return results[:k]
 
     # -------------------------------
     # Delete source index
@@ -216,12 +217,10 @@ class FaissManager:
             import os
 
             db = DatabaseManager.get()
-            api_key = os.getenv("GENAI_API_KEY")
 
             cls._instance = cls(
                 db=db,
                 embedding_dim=1536,
-                api_key=api_key
             )
         return cls._instance
 
@@ -234,8 +233,13 @@ class FaissManager:
         """
         context = ""
         for i, (distance, chunk) in enumerate(faiss_results):
+            
+            filename = self.db.fileDB.select_file_by_id(chunk.file_id).filename
+            page_info = f" (Page {chunk.page})" if chunk.page is not None else ""
+            header_info = f"{chunk.header}" if chunk.header else "No Header"
+
             # Assumes ChunkBase object has 'text' and 'source_name' or similar attributes
-            context += f"--- Source Chunk {i+1} (Distance: {distance:.4f}) ---\n"
+            context += f"--- {filename}{page_info} | Header: {header_info} | Distance: {distance:.4f} ---\n"
             context += chunk.text.strip() + "\n\n"
         return context
 
@@ -266,10 +270,12 @@ class FaissManager:
         # 2. System Instruction (RAG Prompt Engineering)
         system_instruction = (
             "You are an expert Retrieval-Augmented Generation (RAG) assistant. "
-            "Your task is to answer the user's 'QUESTION' **strictly** based on the "
-            "information provided in the 'CONTEXT' and 'HISTORY' sections below. "
-            "If the question cannot be answered using the provided context, state clearly "
-            "and politely that the information is not available in the documents."
+            "Answer the user's QUESTION strictly using the information in CONTEXT and HISTORY. "
+            "For every statement you make, explicitly indicate which chunk(s) support it "
+            "using the metadata format: [filename, page, header, distance]. "
+            "Do NOT mention chunk index. "
+            "If the question cannot be answered using the provided context, say clearly "
+            "that the information is not available in the documents."
         )
 
         # 3. Construct the Final Prompt

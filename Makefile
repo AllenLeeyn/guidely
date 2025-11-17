@@ -1,14 +1,11 @@
 # ==============================
-# 🧠 PROJECT STRUCTURE VARIABLES
+# PROJECT STRUCTURE VARIABLES
 # ==============================
 FRONTEND_DIR := frontend
 BACKEND_DIR := backend
 
 # Detect OS type
 UNAME_S := $(shell uname -s)
-
-# Accept runtime environment variables
-export GENAI_API_KEY
 
 # Detect OS: Windows vs macOS/Linux
 ifeq ($(OS),Windows_NT)
@@ -61,39 +58,39 @@ backend-install:
 
 backend-run:
 	@echo "Starting FastAPI backend..."
-	cd $(BACKEND_DIR) && GENAI_API_KEY=$(GENAI_API_KEY) $(UVICORN) main:app --reload
+	cd $(BACKEND_DIR) && $(UVICORN) main:app --reload
 
 backend-freeze:
 	@echo "Freezing backend dependencies..."
 	cd $(BACKEND_DIR) && $(PIP) freeze > requirements.txt
 
 backend-clean:
-	@echo "🧹 Removing backend virtual environment..."
+	@echo " Removing backend virtual environment..."
 	if [ -d "$(BACKEND_DIR)/venv" ]; then rm -rf $(BACKEND_DIR)/venv; fi
 
 backend-test:
-	@echo "🧪 Running backend tests..."
+	@echo " Running backend tests..."
 	cd $(BACKEND_DIR) && $(PYTHON) -m pytest -v models/tests/
 
 # ===========================
-# 🚀 FULL STACK TASKS
+# FULL STACK TASKS
 # ===========================
 install: backend-install frontend-install
 	@echo "All dependencies installed!"
 
 run: frontend-build
 	@echo "Starting full stack app..."
-	cd $(BACKEND_DIR) && GENAI_API_KEY=$(GENAI_API_KEY) $(UVICORN) main:app --reload
+	cd $(BACKEND_DIR) && $(UVICORN) main:app --reload
 
 clean: backend-clean frontend-clean
-	@echo "🧹 Cleaned both frontend and backend!"
+	@echo "Cleaned both frontend and backend!"
 
 # ===========================
 # HELP
 # ===========================
 help:
 	@echo ""
-	@echo "Full Stack Makefile Commands"
+	@echo "Guidely — Full Stack Makefile Commands"
 	@echo ""
 	@echo "Frontend:"
 	@echo "  make frontend-install   - Install frontend dependencies"

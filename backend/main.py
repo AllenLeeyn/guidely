@@ -12,10 +12,6 @@ from routes import profile
 from routes import files
 from routes import ask
 
-GENAI_API_KEY = os.getenv("GENAI_API_KEY")
-if not GENAI_API_KEY:
-    raise RuntimeError("Environment variable GENAI_API_KEY not set")
-
 app = FastAPI(title="Guidely App")
 
 # Paths
@@ -29,8 +25,7 @@ db_manager = DatabaseManager(db_path=db_path, schema_path=schema_path)
 # Initialize FaissManager
 faiss_manager = FaissManager(
     db=db_manager,
-    embedding_dim=1536,
-    api_key=GENAI_API_KEY,
+    embedding_dim=1536
 )
 
 # Routers
