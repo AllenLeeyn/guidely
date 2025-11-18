@@ -27,7 +27,7 @@ db_manager = DatabaseManager(db_path=db_path, schema_path=schema_path)
 
 admin_username = os.getenv("ADMIN_USERNAME", "admin")
 admin_email = os.getenv("ADMIN_EMAIL", "admin@example.com")
-admin_password = os.getenv("ADMIN_PASSWORD", "admin123")
+admin_password = os.getenv("ADMIN_PASSWORD", "passW0RD!")
 
 existing_admin = db_manager.userDB.select_user_by_username_or_email(admin_username, admin_email)
 
