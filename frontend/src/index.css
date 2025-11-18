@@ -15,8 +15,8 @@
 
   /* Layout */
   --topbar-height: 60px;
-  --max-content-width: 900px;
-  --desktop-content-width: 60vw;
+  --max-content-width: 1000px;
+  --desktop-content-width: 70vw;
   --tablet-content-width: 80vw;
 }
 
@@ -262,6 +262,10 @@ form p.link-text a:hover {
   gap: 10px;
   margin-top: 30px;
   margin-bottom: 1.2rem; /* Consistent spacing */
+}
+
+.file-upload-form button{
+  margin-bottom: 1.2rem;
 }
 
 /* Use the new inline group for file upload fields */
@@ -555,6 +559,10 @@ h3 {
 
 .reload-btn:hover {
   background-color: var(--color-accent-hover);
+}
+
+.save-btn{
+  margin: 5px;
 }
 
 /* -----------------------------

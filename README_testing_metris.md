@@ -401,6 +401,6 @@ Sources Used:
 | **Metric**                        | **Description**                                                                | **Target/Threshold**                        | **Current Measurement** | **Comments/Notes**                                           |
 | --------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------- | ----------------------- |
 | **Retrieval@k (Top-3 relevance)** | Percentage of times relevant documents appear in the top 3 retrieved results   | > 80% (ideally > 90%)                       | 95.45%                  | 
-| **Answer Reference Coverage**     | Percentage of answers with at least one correct source citation                | 100% (all answers should cite at least one) | TBD                     | 
+| **Answer Reference Coverage**     | Percentage of answers with at least one correct source citation                | 100% (all answers should cite at least one) | 100%                    | 
 | **Latency (Response Time)**       | Average response time (for cached embeddings)                                  | < 3 seconds                                 | 1.61 secs               |
 | **Embedding Cache Effectiveness** | Rate at which unchanged files avoid re-embedding                               | 100% (no unnecessary re-embedding)          | 100%                    |

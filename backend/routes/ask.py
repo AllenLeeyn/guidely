@@ -169,6 +169,7 @@ def ask_question_preview(
 
         if not faiss_results:
             answer_text = "No relevant source found."
+            raise HTTPException(status_code=404, detail=answer_text)
         else:
             try:
                 answer_text = faiss.generate_answer(
