@@ -8,10 +8,11 @@ import hashlib
 from models.db import DatabaseManager
 from models.user import User
 from models.conversation import ConversationCreate
-from models.question import QuestionCreate, QuestionWithChunks, QuestionChunk, QuestionChunkBase
+from models.question import QuestionCreate, QuestionWithChunks, QuestionChunkBase
 from models.chunk import ChunkBase
 from routes.utils import get_current_user, build_chunk_reference_snippet
 from services.faiss import FaissManager
+from services.exceptions import EmbeddingError, IndexOperationError, LlmGenerationError
 
 router = APIRouter(prefix="/api/ask", tags=["ask"])
 
@@ -65,7 +66,22 @@ def ask_new(
 
         return qwc
 
+    except (EmbeddingError, IndexOperationError) as e:
+        # Catch retrieval failures (embedding API down, FAISS I/O errors, DB issues)
+        print(f"RAG Retrieval/Storage Component Failure: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"The retrieval system is currently unavailable. Please try again. Details: {e}"
+        )
+    except LlmGenerationError as e:
+        # Catch LLM generation failures (e.g., Gemini API quota, network failure)
+        print(f"RAG Generation Component Failure: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Failed to generate a response. The language model service is unavailable. Details: {e}"
+        )
     except HTTPException as e:
+        # Re-raise explicit HTTP errors (e.g., 404 from ask_question_preview)
         raise e
     except Exception as e:
         print(f"FATAL: Unexpected error in ask_new: {e}")
@@ -126,8 +142,23 @@ def ask_continue(
         )
 
         return qwc
-    
+
+    except (EmbeddingError, IndexOperationError) as e:
+        # Catch retrieval failures (embedding API down, FAISS I/O errors, DB issues)
+        print(f"RAG Retrieval/Storage Component Failure: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"The retrieval system is currently unavailable. Please try again. Details: {e}"
+        )
+    except LlmGenerationError as e:
+        # Catch LLM generation failures (e.g., Gemini API quota, network failure)
+        print(f"RAG Generation Component Failure: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Failed to generate a response. The language model service is unavailable. Details: {e}"
+        )
     except HTTPException as e:
+        # Re-raise explicit HTTP errors (e.g., 404 from ask_question_preview)
         raise e
     except Exception as e:
         print(f"FATAL: Unexpected error in ask_continue: {e}")
@@ -201,8 +232,11 @@ def ask_question_preview(
                 faiss_results=faiss_results,
                 history=history
             )
-        except RuntimeError as e:
-            raise HTTPException(status_code=503, detail=str(e))
+        except LlmGenerationError:
+            raise
+        except Exception as e:
+            # Catch unexpected errors during the generation phase
+            raise LlmGenerationError(f"Unexpected error during RAG generation: {e}")
 
     return {
         "answer_text": answer_text,

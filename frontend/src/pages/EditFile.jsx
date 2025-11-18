@@ -77,18 +77,21 @@ export default function EditFile({ user, setUser }) {
             onChange={(e) => setContent(e.target.value)}
             rows={30}
             />
-            <div className="edit-file-buttons">
-              <button type="submit" className="save-btn" disabled={saving}>
-                  {saving ? "Saving..." : "Save File"}
-              </button>
-              <button
-                  type="button"
-                  className="cancel-btn"
-                  onClick={() => navigate("/profile")}
-              >
-                  Cancel
-              </button>
-            </div>
+
+            {user.user_type === "admin" && (
+              <div className="edit-file-buttons">
+                <button type="submit" className="save-btn" disabled={saving}>
+                    {saving ? "Saving..." : "Save File"}
+                </button>
+                <button
+                    type="button"
+                    className="cancel-btn"
+                    onClick={() => navigate("/profile")}
+                >
+                    Cancel
+                </button>
+              </div>
+            )}
         </form>
         </div>
     </div>

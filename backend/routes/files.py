@@ -89,7 +89,6 @@ async def upload_file(
         try:
             annotated_path = annotate_file(str(file_path))
             print(f"Annotated file saved to: {annotated_path}")
-            # Optionally update DB with annotation info
             db.fileDB.update_file_metadata(
                 file_id=saved_file.id,
                 status="pending"
@@ -111,6 +110,8 @@ async def upload_file(
             "upload_date": saved_file.upload_date.isoformat()
         })
 
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"[ERROR] File upload failed: {str(e)}")
         raise HTTPException(status_code=500, detail=f"File upload failed: {str(e)}")
@@ -129,14 +130,12 @@ async def index_file(
     """
     require_admin(current_user)
 
-    # 1. Locate the annotated file
     annotated_path = ANNOTATED_DIR / f"{Path(file_record.filename).stem}_annotated.txt"
     if not annotated_path.exists():
         raise HTTPException(status_code=404, detail="Annotated file not found")
 
     source_name = Path(file_record.filename).stem
 
-    # 3. Run chunking
     try:
         chunks = chunk_annotated_text_file(file_record.id, annotated_path)
 
@@ -146,17 +145,15 @@ async def index_file(
         db.chunkDB.insert_chunks(chunks)
         faiss.add_chunks(source_name=source_name, chunks=chunks)
 
+        db.fileDB.update_file_metadata(
+            file_id=file_id,
+            status="indexed"
+        )
+
     except Exception as e:
         print(f"[ERROR] Chunking failed: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Chunking failed: {str(e)}")
 
-    # 4. Update file status
-    db.fileDB.update_file_metadata(
-        file_id=file_id,
-        status="indexed"
-    )
-
-    # 5. Return response
     return JSONResponse({
         "file_id": file_id,
         "filename": file_record.filename,
@@ -174,7 +171,6 @@ async def get_annotated_file_content(
     """
     Retrieve the annotated file content for editing.
     """
-    require_admin(current_user)
 
     # Annotated file path
     annotated_path = ANNOTATED_DIR / f"{Path(file_record.filename).stem}_annotated.txt"
@@ -213,17 +209,19 @@ async def save_edited_file_content(
     try:
         with open(annotated_path, "w", encoding="utf-8") as f:
             f.write(data.content)
+
+        # Flag file as pending for re-indexing
+        new_version = (file_record.version or 1) + 1
+        db.fileDB.update_file_metadata(
+            file_id=file_id,
+            status="pending",
+            version=new_version
+        )
+
     except Exception as e:
         print(f"[ERROR] Saving edited file failed: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to save edited file: {str(e)}")
 
-    # Flag file as pending for re-indexing
-    new_version = (file_record.version or 1) + 1
-    db.fileDB.update_file_metadata(
-        file_id=file_id,
-        status="pending",
-        version=new_version
-    )
 
     return JSONResponse({
         "file_id": file_id,

@@ -27,9 +27,9 @@ export default function ProfilePage({ user, setUser }) {
         setUser(currentUser);
 
         setConversations(currentUser.conversations || []);
-
+        setFiles(currentUser.files || []);
+        
         if (currentUser.user_type === "admin") {
-          setFiles(currentUser.files || []);
           loadMetrics();
         }
         setLoading(false);
@@ -191,42 +191,44 @@ export default function ProfilePage({ user, setUser }) {
           </ul>
         </div>
 
-        {user.user_type === "admin" && (
-          <div className="admin-file-section">
-            <h3>All Files in DB</h3>
-            
-            {uploadError && (
-              <div style="ask-error-banner">
-                ⚠ Upload Failed: {uploadError}
-              </div>
-            )}
+        <div className="admin-file-section">
+          <h3>All Files in DB</h3>
+          
+          {uploadError && (
+            <div style="ask-error-banner">
+              ⚠ Upload Failed: {uploadError}
+            </div>
+          )}
 
+          {user.user_type === "admin" && (
             <form onSubmit={handleUpload} className="file-upload-form">
               <input type="file" onChange={handleFileChange} />
               <button type="submit" disabled={uploading}>
                 {uploading ? "Uploading..." : "Upload File"}
               </button>
             </form>
+          )}
 
-            <ul className="file-list">
-              {files.map((file) => {
-                let statusClass = "";
-                if (file.status === "pending") statusClass = "status-pending";
-                else if (file.status === "indexed") statusClass = "status-indexed";
-                else if (file.status === "failed") statusClass = "status-failed";
-                else if (file.status === "indexing") statusClass = "status-indexing";
+          <ul className="file-list">
+            {files.map((file) => {
+              let statusClass = "";
+              if (file.status === "pending") statusClass = "status-pending";
+              else if (file.status === "indexed") statusClass = "status-indexed";
+              else if (file.status === "failed") statusClass = "status-failed";
+              else if (file.status === "indexing") statusClass = "status-indexing";
 
-                return (
-                  <li key={file.id} className="file-item">
-                    <div className="file-info">
-                      <a href={`/edit-file/${file.id}`} className="file-link">
-                        {file.filename}
-                      </a>
-                      <span className={statusClass}>
-                        Status: {file.status} | User ID: {file.user_id} | Upload:{" "}
-                        {new Date(file.upload_date).toLocaleString()}
-                      </span>
-                    </div>
+              return (
+                <li key={file.id} className="file-item">
+                  <div className="file-info">
+                    <a href={`/edit-file/${file.id}`} className="file-link">
+                      {file.filename}
+                    </a>
+                    <span className={statusClass}>
+                      Status: {file.status} | User ID: {file.user_id} | Upload:{" "}
+                      {new Date(file.upload_date).toLocaleString()}
+                    </span>
+                  </div>
+                  {user.user_type === "admin" && (
                     <button
                       className="file-index-btn"
                       onClick={() => handleIndexFile(file)}
@@ -234,12 +236,12 @@ export default function ProfilePage({ user, setUser }) {
                     >
                       {file.status === "indexing" ? "Indexing..." : "Index"}
                     </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
 
         {user.user_type === "admin" && (
           <div className="admin-metrics-section">
