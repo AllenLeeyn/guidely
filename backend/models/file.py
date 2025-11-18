@@ -2,7 +2,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime
 from models.chunk import Chunk
-from models.utils import pydantic_from_row
+from models.utils import pydantic_from_row, db_transaction, db_read
 
 import sqlite3
 
@@ -42,6 +42,7 @@ class FileDB:
         self.conn.row_factory = sqlite3.Row
 
     # ---------- Create / Insert ----------
+    @db_transaction
     def insert_file(self, file: FileCreate, path: str) -> File:
         cursor = self.conn.cursor()
         cursor.execute(
@@ -61,11 +62,11 @@ class FileDB:
                 path
             ),
         )
-        self.conn.commit()
         file_id = cursor.lastrowid
         return self.select_file_by_id(file_id)
 
     # ---------- Read / Select ----------
+    @db_read
     def select_files(self, user_id: int = None, status: str = None) -> List[File]:
         """
         Select files optionally filtered by user_id and/or status.
@@ -90,6 +91,7 @@ class FileDB:
         rows = cursor.fetchall()
         return [pydantic_from_row(File, row) for row in rows]
 
+    @db_read
     def select_file_by_id(self, file_id: int) -> Optional[File]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM files WHERE id=?", (file_id,))
@@ -98,12 +100,14 @@ class FileDB:
             return pydantic_from_row(File, row)
         return None
 
+    @db_read
     def select_files_by_user(self, user_id: int) -> List[File]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM files WHERE user_id=?", (user_id,))
         rows = cursor.fetchall()
         return [pydantic_from_row(File, row) for row in rows]
     
+    @db_read
     def select_file_by_filename(self, filename: str) -> Optional[File]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM files WHERE filename=?", (filename,))
@@ -112,12 +116,14 @@ class FileDB:
             return pydantic_from_row(File, row)
         return None
     
+    @db_read
     def select_files_by_status(self, status: str) -> List[File]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM files WHERE status=?", (status,))
         rows = cursor.fetchall()
         return [pydantic_from_row(File, row) for row in rows]
 
+    @db_read
     def select_file_with_chunks(self, file_id: int) -> Optional[FileWithChunks]:
         cursor = self.conn.cursor()
         cursor.execute(
@@ -167,6 +173,7 @@ class FileDB:
         return file_with_chunks
 
     # ---------- Update ----------
+    @db_transaction
     def update_file_status(self, file_id: int, status: str, error_message: Optional[str] = None) -> bool:
         cursor = self.conn.cursor()
         if error_message is not None:
@@ -178,15 +185,15 @@ class FileDB:
             cursor.execute(
                 "UPDATE files SET status=? WHERE id=?", (status, file_id)
             )
-        self.conn.commit()
         return cursor.rowcount > 0
     
+    @db_transaction
     def update_file_validity(self, file_id: int, is_valid: bool) -> bool:
         cursor = self.conn.cursor()
         cursor.execute("UPDATE files SET is_valid=? WHERE id=?", (int(is_valid), file_id))
-        self.conn.commit()
         return cursor.rowcount > 0
 
+    @db_transaction
     def update_file_metadata(
         self,
         file_id: int,
@@ -223,9 +230,9 @@ class FileDB:
         values.append(file_id)
         query = f"UPDATE files SET {', '.join(updates)} WHERE id=?"
         cursor.execute(query, values)
-        self.conn.commit()
         return cursor.rowcount > 0
     
+    @db_read
     def count_files(self) -> int:
         row = self.conn.execute("SELECT COUNT(*) FROM files").fetchone()
         return row[0] if row else 0

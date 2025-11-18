@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional, List
-from models.utils import pydantic_from_row
+from models.utils import pydantic_from_row, db_transaction, db_read
 
 import sqlite3
 import hashlib
@@ -30,6 +30,7 @@ class ChunkDB:
         self.conn.row_factory = sqlite3.Row
 
     # ---------- Create / Insert ----------
+    @db_transaction
     def insert_chunk(self, chunk: ChunkBase) -> Chunk:
         # Compute content hash
         content_hash = hashlib.sha256(chunk.text.encode("utf-8")).hexdigest()
@@ -57,10 +58,10 @@ class ChunkDB:
                 content_hash,
             ),
         )
-        self.conn.commit()
         chunk_id = cursor.lastrowid
         return self.select_chunk_by_id(chunk_id)
 
+    @db_transaction
     def insert_chunks(self, chunks: List[ChunkBase]) -> List[Chunk]:
         cursor = self.conn.cursor()
         inserted_chunks = []
@@ -99,22 +100,24 @@ class ChunkDB:
             else:
                 inserted_chunks.append(self.select_chunk_by_id(cursor.lastrowid))
 
-        self.conn.commit()
         return inserted_chunks
 
     # ---------- Read / Select ----------
+    @db_read
     def select_chunk_by_id(self, chunk_id: int) -> Optional[Chunk]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM chunks WHERE id=?", (chunk_id,))
         row = cursor.fetchone()
         return pydantic_from_row(Chunk, row) if row else None
 
+    @db_read
     def select_chunks_by_file(self, file_id: int) -> List[Chunk]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM chunks WHERE file_id=? ORDER BY chunk_index", (file_id,))
         rows = cursor.fetchall()
         return [pydantic_from_row(Chunk, row) for row in rows]
     
+    @db_read
     def select_chunk_by_file_and_index(self, file_id: int, chunk_index: int) -> Optional[Chunk]:
         target_file_id = int(file_id)
         target_chunk_index = int(chunk_index)
@@ -128,6 +131,7 @@ class ChunkDB:
         return pydantic_from_row(Chunk, row) if row else None
 
     # ---------- Update ----------
+    @db_transaction
     def update_chunk_text(self, chunk_id: int, text: str) -> bool:
         new_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
         cursor = self.conn.cursor()
@@ -145,9 +149,9 @@ class ChunkDB:
             "UPDATE chunks SET text=?, content_hash=? WHERE id=?",
             (text, new_hash, chunk_id)
         )
-        self.conn.commit()
         return cursor.rowcount > 0
 
+    @db_transaction
     def update_chunk_metadata(self, chunk: Chunk) -> bool:
         cursor = self.conn.cursor()
         cursor.execute(
@@ -165,22 +169,22 @@ class ChunkDB:
                 chunk.id,
             )
         )
-        self.conn.commit()
         return cursor.rowcount > 0
     
     # ---------- Delete ----------
+    @db_transaction
     def delete_chunk(self, chunk_id: int) -> bool:
         cursor = self.conn.cursor()
         cursor.execute("DELETE FROM chunks WHERE id=?", (chunk_id,))
-        self.conn.commit()
         return cursor.rowcount > 0
 
+    @db_transaction
     def delete_chunks_by_file_id(self, file_id: int) -> bool:
         cursor = self.conn.cursor()
         cursor.execute("DELETE FROM chunks WHERE file_id=?", (file_id,))
-        self.conn.commit()
         return cursor.rowcount > 0
 
+    @db_read
     def count_chunks(self) -> int:
         row = self.conn.execute("SELECT COUNT(*) FROM chunks").fetchone()
         return row[0] if row else 0

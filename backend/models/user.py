@@ -2,7 +2,8 @@ from typing import Optional
 from datetime import datetime
 from pydantic import BaseModel, EmailStr
 from passlib.context import CryptContext
-from models.utils import pydantic_from_row
+
+from models.utils import pydantic_from_row, db_transaction, db_read
 
 import sqlite3
 
@@ -42,6 +43,7 @@ class UserDB:
         self.conn = conn
         self.conn.row_factory = sqlite3.Row
 
+    @db_transaction
     def insert_user(self, user: UserCreate) -> User:
         hashed_password = hash_password(user.password)
         
@@ -50,16 +52,18 @@ class UserDB:
             "INSERT INTO users (username, email, password_hash, user_type) VALUES (?, ?, ?, ?)",
             (user.username, user.email, hashed_password, user.user_type),
         )
-        self.conn.commit()
+
         user_id = cursor.lastrowid
         return self.select_user_by_id(user_id)
 
+    @db_read
     def select_user_by_id(self, user_id: int) -> Optional[User]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM users WHERE id=?", (user_id,))
         row = cursor.fetchone()
         return pydantic_from_row(User, row) if row else None
     
+    @db_read
     def select_user_by_username_or_email(self, username: str, email: str) -> Optional[User]:
         """
         Fetch a user by username or email. Returns None if not found.
@@ -72,14 +76,15 @@ class UserDB:
         row = cursor.fetchone()
         return pydantic_from_row(User, row) if row else None
     
+    @db_transaction
     def update_last_login(self, user_id: int) -> None:
         cursor = self.conn.cursor()
         cursor.execute(
             "UPDATE users SET last_login=CURRENT_TIMESTAMP WHERE id=?",
             (user_id,)
         )
-        self.conn.commit()
 
+    @db_read
     def validate_user(self, username: str, password: str) -> Optional[User]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM users WHERE username=?", (username,))
@@ -92,6 +97,7 @@ class UserDB:
             return user
         return None
     
+    @db_read
     def count_users(self) -> int:
         row = self.conn.execute("SELECT COUNT(*) FROM users").fetchone()
         return row[0] if row else 0

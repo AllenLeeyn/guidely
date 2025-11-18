@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from typing import Optional, List, Dict
 from datetime import datetime
-from models.utils import pydantic_from_row
+from models.utils import pydantic_from_row, db_transaction, db_read
 
 import re
 import sqlite3
@@ -56,15 +56,11 @@ class QuestionDB:
         self.conn.row_factory = sqlite3.Row
 
     # ---------- Create / Insert ----------
+    @db_transaction
     def insert_question(self, question: QuestionCreate, vector_id: Optional[str] = None) -> Question:
         content_hash = hashlib.sha256(question.question.encode("utf-8")).hexdigest()
         
         cursor = self.conn.cursor()
-        cursor.execute("SELECT * FROM questions WHERE content_hash=?", (content_hash,))
-        row = cursor.fetchone()
-        if row:
-            return pydantic_from_row(Question, row)
-
         cursor.execute(
             """
             INSERT INTO questions (conversation_id, question, answer, vector_id, content_hash)
@@ -72,10 +68,10 @@ class QuestionDB:
             """,
             (question.conversation_id, question.question, question.answer, vector_id, content_hash)
         )
-        self.conn.commit()
         question_id = cursor.lastrowid
         return self.select_question_by_id(question_id)
 
+    @db_transaction
     def insert_question_chunks(self, chunks: List[QuestionChunkBase]) -> List[QuestionChunk]:
         cursor = self.conn.cursor()
         values = [(c.question_id, c.chunk_id, c.snippet) for c in chunks]
@@ -86,7 +82,6 @@ class QuestionDB:
             """,
             values
         )
-        self.conn.commit()
 
         # Return inserted chunks
         inserted_chunks = []
@@ -101,6 +96,7 @@ class QuestionDB:
         return inserted_chunks
 
     # ---------- Read / Select ----------
+    @db_read
     def select_question_by_id(self, question_id: int) -> Optional[Question]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM questions WHERE id=?", (question_id,))
@@ -109,12 +105,14 @@ class QuestionDB:
             return pydantic_from_row(Question, row)
         return None
 
+    @db_read
     def select_questions_by_conversation(self, conversation_id: int) -> List[Question]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM questions WHERE conversation_id=? ORDER BY created_at", (conversation_id,))
         rows = cursor.fetchall()
         return [pydantic_from_row(Question, row) for row in rows]
 
+    @db_read
     def select_question_with_chunks(self, question_id: int) -> Optional[QuestionWithChunks]:
         question = self.select_question_by_id(question_id)
         if not question:
@@ -125,6 +123,7 @@ class QuestionDB:
         chunks = [pydantic_from_row(QuestionChunk,row) for row in rows]
         return QuestionWithChunks(**question.model_dump(), chunks=chunks)
     
+    @db_read
     def select_question_by_hash(self, content_hash: str) -> Optional[Question]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM questions WHERE content_hash=?", (content_hash,))
@@ -134,27 +133,28 @@ class QuestionDB:
         return None
     
     # ---------- Update ----------
+    @db_transaction
     def update_question_answer(self, question_id: int, answer: str) -> bool:
         cursor = self.conn.cursor()
         cursor.execute("UPDATE questions SET answer=? WHERE id=?", (answer, question_id))
-        self.conn.commit()
         return cursor.rowcount > 0
 
     # ---------- Delete ----------
+    @db_transaction
     def delete_question_chunks(self, question_id: int) -> bool:
         cursor = self.conn.cursor()
         cursor.execute("DELETE FROM question_chunks WHERE question_id=?", (question_id,))
-        self.conn.commit()
         return cursor.rowcount > 0
 
+    @db_transaction
     def delete_question(self, question_id: int) -> bool:
         """Delete a question and all associated chunks."""
         self.delete_question_chunks(question_id)
         cursor = self.conn.cursor()
         cursor.execute("DELETE FROM questions WHERE id=?", (question_id,))
-        self.conn.commit()
         return cursor.rowcount > 0
 
+    @db_read
     def count_questions(self) -> int:
         row = self.conn.execute("SELECT COUNT(*) FROM questions").fetchone()
         return row[0] if row else 0
@@ -163,6 +163,7 @@ class QuestionDB:
         """Count how many references appear in the answer, e.g., [^1], [^2]"""
         return len(re.findall(r'\[\^(\d+)\]', answer))
     
+    @db_read
     def get_relevance_metric(self) -> Dict[str, int]:
         """Calculate relevance metric for questions based on references in the answer"""
         cursor = self.conn.cursor()
@@ -185,7 +186,7 @@ class QuestionDB:
             "relevance_percentage": relevance_percentage
         }
     
-    
+    @db_read
     def calculate_average_answer_time(self) -> float:
         """Calculate the average answer time based on the 'Processed in X seconds' information."""
         cursor = self.conn.cursor()

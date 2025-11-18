@@ -1,7 +1,7 @@
 from typing import Optional, List
 from datetime import datetime, timezone
 from pydantic import BaseModel
-from models.utils import pydantic_from_row
+from models.utils import pydantic_from_row, db_transaction, db_read
 
 import sqlite3
 
@@ -28,6 +28,7 @@ class SessionDB:
         self.conn = conn
         self.conn.row_factory = sqlite3.Row
 
+    @db_transaction
     def insert_session(self, session: SessionBase) -> Session:
         cursor = self.conn.cursor()
         expires_at_str = (
@@ -40,9 +41,9 @@ class SessionDB:
             """,
             (session.id, session.user_id, int(session.is_valid), expires_at_str),
         )
-        self.conn.commit()
         return self.select_session_by_id(session.id)
 
+    @db_read
     def select_session_by_id(self, session_id: str) -> Optional[Session]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM sessions WHERE id=?", (session_id,))
@@ -56,6 +57,7 @@ class SessionDB:
             return False
         return True
     
+    @db_read
     def select_user_last_session(self, user_id: int) -> Optional[Session]:
         cursor = self.conn.cursor()
         cursor.execute(
@@ -65,22 +67,23 @@ class SessionDB:
         row = cursor.fetchone()
         return pydantic_from_row(Session, row) if row else None
 
+    @db_transaction
     def update_last_activity(self, session_id: str) -> None:
         cursor = self.conn.cursor()
         now = datetime.now(timezone.utc).isoformat()
         cursor.execute(
             "UPDATE sessions SET last_activity=? WHERE id=?", (now, session_id)
         )
-        self.conn.commit()
 
+    @db_transaction
     def invalidate_session(self, session_id: str) -> bool:
         cursor = self.conn.cursor()
         cursor.execute(
             "UPDATE sessions SET is_valid=0 WHERE id=? AND is_valid=1", (session_id,)
         )
-        self.conn.commit()
         return cursor.rowcount > 0
 
+    @db_read
     def select_sessions_for_user(self, user_id: int) -> List[Session]:
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM sessions WHERE user_id=?", (user_id,))

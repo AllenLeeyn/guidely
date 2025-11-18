@@ -155,35 +155,25 @@ def ask_question_preview(
         - answer_text: str
         - faiss_results: list of (distance, chunk)
     """
-    q_hash = get_question_hash(question_text)
-    existing_question = db.questionDB.select_question_by_hash(q_hash)
-    faiss_results = []
+    faiss_results = faiss.search(question_text, k=3)
 
     # Determine answer
-    if existing_question:
-        answer_text = existing_question.answer
+    if not faiss_results:
+        answer_text = "No relevant source found."
+        raise HTTPException(status_code=404, detail=answer_text)
     else:
-        
-        # Search relevant chunks
-        faiss_results = faiss.search(question_text, k=3)
-
-        if not faiss_results:
-            answer_text = "No relevant source found."
-            raise HTTPException(status_code=404, detail=answer_text)
-        else:
-            try:
-                answer_text = faiss.generate_answer(
-                    question=question_text,
-                    faiss_results=faiss_results,
-                    history=history
-                )
-            except RuntimeError as e:
-                raise HTTPException(status_code=503, detail=str(e))
+        try:
+            answer_text = faiss.generate_answer(
+                question=question_text,
+                faiss_results=faiss_results,
+                history=history
+            )
+        except RuntimeError as e:
+            raise HTTPException(status_code=503, detail=str(e))
 
     return {
         "answer_text": answer_text,
         "faiss_results": faiss_results,
-        "question_hash": q_hash
     }
 
 def save_question(
@@ -199,8 +189,7 @@ def save_question(
     question_create = QuestionCreate(
         conversation_id=conversation_id,
         question=question_text,
-        answer=preview_data["answer_text"],
-        content_hash=preview_data["question_hash"]
+        answer=preview_data["answer_text"]
     )
     question = db.questionDB.insert_question(question_create)
 
