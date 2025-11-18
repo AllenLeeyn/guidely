@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import List, Optional
 from models.chunk import ChunkBase
+from services.exceptions import FileAccessError, ParsingError
 
 def chunk_annotated_text_file(
     file_id: int,
@@ -14,9 +15,12 @@ def chunk_annotated_text_file(
     Returns a list of ChunkBase objects (no DB writes).
     """
     if not annotated_path.exists():
-        raise FileNotFoundError(f"Annotated file not found: {annotated_path}")
+        raise FileAccessError(f"Annotated file not found: {annotated_path}")
 
-    lines = annotated_path.read_text(encoding="utf-8").splitlines()
+    try:
+        lines = annotated_path.read_text(encoding="utf-8").splitlines()
+    except Exception as e:
+        raise FileAccessError(f"Failed to read file content due to access or encoding issue: {e}") from e
 
     chunks: List[ChunkBase] = []
     current_words: List[str] = []
@@ -27,10 +31,7 @@ def chunk_annotated_text_file(
     def commit_chunk():
         nonlocal chunk_index, current_words
 
-        if len(current_words) <= overlap:
-            return
-        
-        if not current_words:
+        if not current_words or len(current_words) <= overlap:
             return
         
         text = " ".join(current_words).strip()
@@ -63,44 +64,50 @@ def chunk_annotated_text_file(
         else:
             current_words = []
 
-    for line in lines:
-        line = line.strip()
-        if not line:
-            continue
+    try:
+        for line in lines:
+            line = line.strip()
+            if not line:
+                continue
 
-        # Handle markers
-        if line.startswith("[FILE:"):
-            continue
+            # Handle markers
+            if line.startswith("[FILE:"):
+                continue
 
-        if line.startswith("[PG:"):
-            page = int(line[4:-1])  # extract number
-            continue
+            if line.startswith("[PG:"):
+                page = int(line[4:-1])  # extract number
+                continue
 
-        if line.startswith("[PG_END]"):
-            continue
+            if line.startswith("[PG_END]"):
+                continue
 
-        if line.startswith("[H1:"):
-            commit_chunk()
-            h1 = line[4:-1].strip()
-            current_headers = [h1]
-            continue
+            if line.startswith("[H1:"):
+                commit_chunk()
+                h1 = line[4:-1].strip()
+                current_headers = [h1]
+                continue
 
-        if line.startswith("[H2:"):
-            commit_chunk()
-            h2 = line[4:-1].strip()
+            if line.startswith("[H2:"):
+                commit_chunk()
+                h2 = line[4:-1].strip()
 
-            if current_headers:
-                current_headers = [current_headers[0], h2]  # Keep H1, update H2
-            else:
-                current_headers = [h2]  # Rare case: missing H1
-            continue
+                if current_headers:
+                    current_headers = [current_headers[0], h2]  # Keep H1, update H2
+                else:
+                    current_headers = [h2]  # Rare case: missing H1
+                continue
 
-        # Add words
-        words = line.split()
-        current_words.extend(words)
+            # Add words
+            words = line.split()
+            current_words.extend(words)
 
-        if len(current_words) >= max_words:
-            commit_chunk()
+            if len(current_words) >= max_words:
+                commit_chunk()
+    except ParsingError:
+        raise
+    except Exception as e:
+        raise ParsingError(f"Unexpected processing error during chunking: {e}") from e
+    
 
     commit_chunk()
     return chunks

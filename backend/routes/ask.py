@@ -35,32 +35,44 @@ def ask_new(
     start_time = perf_counter()
 
     if not payload.question.strip():
-        raise HTTPException(400, "Question cannot be empty")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Question cannot be empty"
+        )
 
-    preview = ask_question_preview(
-        question_text=payload.question,
-        db=db,
-        faiss=faiss
-    )
+    try:
+        preview = ask_question_preview(
+            question_text=payload.question,
+            db=db,
+            faiss=faiss
+        )
 
-    # Create new conversation
-    raw_title = payload.question.strip()
-    short_title = raw_title[:120] + ("…" if len(raw_title) > 120 else "")
-    conv_create = ConversationCreate(user_id=current_user.id, title=short_title)
-    conversation = db.conversationDB.insert_conversation(conv_create)
+        raw_title = payload.question.strip()
+        short_title = raw_title[:120] + ("…" if len(raw_title) > 120 else "")
+        conv_create = ConversationCreate(user_id=current_user.id, title=short_title)
+        
+        conversation = db.conversationDB.insert_conversation(conv_create)
 
-    elapsed = perf_counter() - start_time
-    preview["answer_text"] += f"\n\n[Processed in {elapsed:.3f} seconds]"
+        elapsed = perf_counter() - start_time
+        preview["answer_text"] += f"\n\n[Processed in {elapsed:.3f} seconds]"
 
-    # Save the question
-    qwc = save_question(
-        question_text=payload.question,
-        conversation_id=conversation.id,
-        db=db,
-        preview_data=preview
-    )
+        qwc = save_question(
+            question_text=payload.question,
+            conversation_id=conversation.id,
+            db=db,
+            preview_data=preview
+        )
 
-    return qwc
+        return qwc
+
+    except HTTPException as e:
+        raise e
+    except Exception as e:
+        print(f"FATAL: Unexpected error in ask_new: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected server error occurred while starting a new conversation."
+        )
 
 # --------------------------
 # POST /ask/{conversation_id}
@@ -73,45 +85,56 @@ def ask_continue(
     db: DatabaseManager = Depends(DatabaseManager.get),
     faiss: FaissManager = Depends(FaissManager.get)
 ):
-    start_time = perf_counter()  # start timer
+    start_time = perf_counter()
 
     if not payload.question.strip():
-        raise HTTPException(status_code=400, detail="Question cannot be empty")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Question cannot be empty"
+        )
 
-    # 1. Get conversation and validate
-    conversation = db.conversationDB.select_conversation_by_id(conversation_id)
-    if not conversation or conversation.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="Conversation not found")
+    try:
+        conversation = db.conversationDB.select_conversation_by_id(conversation_id)
+        if not conversation or conversation.user_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, 
+                detail="Conversation not found or access denied."
+            )
+        
+        history = db.questionDB.select_questions_by_conversation(conversation_id)
+
+        preview = ask_question_preview(
+            question_text=payload.question,
+            db=db,
+            faiss=faiss,
+            history=history
+        )
+        
+        elapsed = perf_counter() - start_time
+        preview["answer_text"] += f"\n\n[Processed in {elapsed:.3f} seconds]"
+
+        qwc = save_question(
+            question_text=payload.question,
+            conversation_id=conversation_id,
+            db=db,
+            preview_data=preview
+        )
+
+        db.conversationDB.update_conversation_last_activity(
+            conversation_id,
+            datetime.now(timezone.utc)
+        )
+
+        return qwc
     
-    history = db.questionDB.select_questions_by_conversation(conversation_id)
-
-    # 2. Generate preview (answer + FAISS results)
-    preview = ask_question_preview(
-        question_text=payload.question,
-        db=db,
-        faiss=faiss,
-        history=history
-    )
-    
-    elapsed = perf_counter() - start_time
-    preview["answer_text"] += f"\n\n[Processed in {elapsed:.3f} seconds]"
-
-    # 3. Save the question
-    qwc = save_question(
-        question_text=payload.question,
-        conversation_id=conversation_id,
-        db=db,
-        preview_data=preview
-    )
-
-    # 4. Update conversation last activity
-    db.conversationDB.update_conversation_last_activity(
-        conversation_id,
-        datetime.now(timezone.utc)
-    )
-
-    return qwc
-
+    except HTTPException as e:
+        raise e
+    except Exception as e:
+        print(f"FATAL: Unexpected error in ask_continue: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected server error occurred while continuing the conversation."
+        )
 
 # ----------------------------
 # GET /api/conversation/{conversation_id}
@@ -122,22 +145,32 @@ def get_conversation_history(
     current_user: User = Depends(get_current_user),
     db: DatabaseManager = Depends(DatabaseManager.get)
 ):
-    # 1. Get conversation
-    conversation = db.conversationDB.select_conversation_by_id(conversation_id)
-    if not conversation or conversation.user_id != current_user.id:
-        raise HTTPException(404, "Conversation not found")
+    try:
+        conversation = db.conversationDB.select_conversation_by_id(conversation_id)
+        if not conversation or conversation.user_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, 
+                detail="Conversation not found or access denied."
+            )
 
-    # 2. Get all questions for the conversation
-    questions = db.questionDB.select_questions_by_conversation(conversation_id)
+        questions = db.questionDB.select_questions_by_conversation(conversation_id)
 
-    # 3. For each question, get associated chunks
-    questions_with_chunks: List[QuestionWithChunks] = []
-    for q in questions:
-        q_with_chunks = db.questionDB.select_question_with_chunks(q.id)
-        if q_with_chunks:
-            questions_with_chunks.append(q_with_chunks)
+        questions_with_chunks: List[QuestionWithChunks] = []
+        for q in questions:
+            q_with_chunks = db.questionDB.select_question_with_chunks(q.id)
+            if q_with_chunks:
+                questions_with_chunks.append(q_with_chunks)
 
-    return questions_with_chunks
+        return questions_with_chunks
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"FATAL: Database error while fetching conversation history: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve conversation history due to a server error."
+        )
 
 def get_question_hash(question_text: str) -> str:
     normalized = question_text.strip()

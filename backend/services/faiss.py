@@ -9,6 +9,7 @@ from google.genai import types
 
 from models.db import DatabaseManager
 from models.chunk import ChunkBase
+from services.exceptions import EmbeddingError, IndexOperationError, LlmGenerationError
 
 DATA_DIR = Path(__file__).parent.parent / "data"
 
@@ -45,18 +46,25 @@ class FaissManager:
     ) -> np.ndarray:
         """Generate normalized embedding using Google GenAI.
         If is_query=True, use RETRIEVAL_QUERY; else use RETRIEVAL_DOCUMENT."""
-        task_type = "RETRIEVAL_QUERY" if is_query else "RETRIEVAL_DOCUMENT"
-        result = self.client.models.embed_content(
-            model="gemini-embedding-001",
-            contents=[text],
-            config=types.EmbedContentConfig(
-                task_type=task_type,
-                output_dimensionality=self.embedding_dim
+        if not text:
+            raise EmbeddingError("Cannot embed empty text.")
+
+        try:
+            task_type = "RETRIEVAL_QUERY" if is_query else "RETRIEVAL_DOCUMENT"
+            result = self.client.models.embed_content(
+                model="gemini-embedding-001",
+                contents=[text],
+                config=types.EmbedContentConfig(
+                    task_type=task_type,
+                    output_dimensionality=self.embedding_dim
+                )
             )
-        )
-        vector = np.array(result.embeddings[0].values, dtype=np.float32)
-        vector /= np.linalg.norm(vector)
-        return vector
+            vector = np.array(result.embeddings[0].values, dtype=np.float32)
+            vector /= np.linalg.norm(vector)
+            return vector
+        
+        except Exception as e:
+            raise EmbeddingError(f"Failed to generate embedding for text: {e}") from e
     
     # ------------------------
     # Global ID mapping
@@ -78,26 +86,44 @@ class FaissManager:
     def load_index(self, source_name: str) -> faiss.Index:
         """Load FAISS index from disk or initialize a new one."""
         path = self.index_path(source_name)
-        if path.exists():
-            index = faiss.read_index(str(path))
-        else:
-            # Use IndexIDMap to allow specifying custom IDs
-            index = faiss.IndexIDMap(faiss.IndexFlatL2(self.embedding_dim))
+        index = None
+        
+        try:
+            if path.exists():
+                index = faiss.read_index(str(path))
+            else:
+                index = faiss.IndexIDMap(faiss.IndexFlatL2(self.embedding_dim))
+
+        except Exception as e:
+            raise IndexOperationError(
+                f"Failed to load FAISS index for '{source_name}' from {path}: {e}"
+            ) from e
+            
         self.indexes[source_name] = index
         print(f"Initialized new FAISS index for source: '{source_name}' (Vectors: {index.ntotal})")
         return index
 
     def load_all_indexes(self):
         """Load all *.faiss files into memory at startup."""
-        DATA_DIR.mkdir(exist_ok=True, parents=True)
-        for file in DATA_DIR.glob("*_index.faiss"):
-            name = file.stem.replace("_index", "")
-            self.load_index(name)
+        try:
+            DATA_DIR.mkdir(exist_ok=True, parents=True)
+            for file in DATA_DIR.glob("*_index.faiss"):
+                name = file.stem.replace("_index", "")
+                self.load_index(name)
+        except Exception as e:
+            raise IndexOperationError(f"Failed to process data directory or load all indexes: {e}") from e
 
     def save_index(self, source_name: str):
         """Save FAISS index to disk."""
         if source_name in self.indexes:
-            faiss.write_index(self.indexes[source_name], str(self.index_path(source_name)))
+            try:
+                faiss.write_index(self.indexes[source_name], str(self.index_path(source_name)))
+            except Exception as e:
+                raise IndexOperationError(
+                    f"Failed to save FAISS index for '{source_name}' to disk: {e}"
+                ) from e
+        else:
+            print(f"WARNING: Cannot save index for non-existent source: {source_name}")
 
     def get_index(self, source_name: str) -> faiss.Index:
         """Lazy-load index into memory."""
@@ -121,18 +147,31 @@ class FaissManager:
         ids = []
 
         for i, chunk in enumerate(chunks):
-            vec = self.embed_text(chunk.text)
-            embeddings.append(vec)
-            chunk.chunk_index = i
-            ids.append(self.global_id(chunk.file_id, i))
+            try:
+                vec = self.embed_text(chunk.text)
+                embeddings.append(vec)
+                chunk.chunk_index = i
+                ids.append(self.global_id(chunk.file_id, i))
+            except EmbeddingError as e:
+                print(f"WARNING: Skipping chunk for file_id {chunk.file_id} due to embedding failure: {e}")
+                continue 
 
+        if not embeddings:
+            return
+        
         embeddings_np = np.array(embeddings, dtype=np.float32)
         ids_np = np.array(ids, dtype=np.int64)
 
-        index.add_with_ids(embeddings_np, ids_np)
-        self.save_index(source_name)
-        self.db.chunkDB.insert_chunks(chunks)
+        try:
+            index.add_with_ids(embeddings_np, ids_np)
+            self.save_index(source_name)
+            self.db.chunkDB.insert_chunks(chunks)
 
+        except Exception as e:
+            raise IndexOperationError(
+                f"Failed to add vectors to index or update DB for source '{source_name}': {e}"
+            ) from e
+        
     # -------------------------------
     # Search
     # -------------------------------
@@ -157,11 +196,16 @@ class FaissManager:
             if index.ntotal == 0:
                 continue
 
-            # FAISS search
-            D, I = index.search(query_vec, k)
-            print(f"Raw FAISS Search Results (Distances): {D[0]}")
-            print(f"Raw FAISS Search Results (IDs): {I[0]}")
-
+            try:
+                # FAISS search
+                D, I = index.search(query_vec, k)
+                print(f"Raw FAISS Search Results (Distances): {D[0]}")
+                print(f"Raw FAISS Search Results (IDs): {I[0]}")
+            except Exception as e:
+                raise IndexOperationError(
+                    f"FAISS search failed for source '{src}': {e}"
+                ) from e
+            
             for dist, faiss_id in zip(D[0], I[0]):
                 if faiss_id == -1:
                     continue
@@ -194,7 +238,10 @@ class FaissManager:
 
         path = self.index_path(source_name)
         if path.exists():
-            path.unlink()
+            try:
+                path.unlink()
+            except Exception as e:
+                raise IndexOperationError(f"Failed to delete FAISS index file {path}: {e}") from e
 
         # Recreate empty index
         self.indexes[source_name] = faiss.IndexIDMap(
@@ -302,5 +349,4 @@ class FaissManager:
         
         except Exception as e:
             # Log the error for debugging purposes
-            print(f"Gemini API Error in generate_answer: {e}")
-            raise RuntimeError(f"Gemini API Error: {e}")
+            raise LlmGenerationError(f"Gemini API Error during answer generation: {e}") from e

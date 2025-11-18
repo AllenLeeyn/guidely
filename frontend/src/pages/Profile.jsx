@@ -10,6 +10,7 @@ export default function ProfilePage({ user, setUser }) {
   const [files, setFiles] = useState([]);
   const [selectedFile, setSelectedFile] = useState(null); 
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState(null);
   const [input, setInput] = useState("");
   const [askError, setAskError] = useState(null);
 
@@ -49,6 +50,8 @@ export default function ProfilePage({ user, setUser }) {
       navigate("/login");
     } catch (err) {
       console.error("Logout failed:", err);
+      setUser(null); 
+      navigate("/login");
     }
   };
 
@@ -61,16 +64,20 @@ export default function ProfilePage({ user, setUser }) {
     if (!selectedFile) return;
 
     setUploading(true);
+    setUploadError(null);
+
     try {
       await uploadFile(selectedFile);
       setSelectedFile(null);
       e.target.reset();
 
-      const currentUser = await getProfile();
-      setFiles(currentUser.files || []);
     } catch (err) {
       console.error(err);
+      setUploadError(err.message || "An unknown error occurred during file upload.");
+
     } finally {
+      const currentUser = await getProfile();
+      setFiles(currentUser.files || []);
       setUploading(false);
     }
   };
@@ -187,6 +194,13 @@ export default function ProfilePage({ user, setUser }) {
         {user.user_type === "admin" && (
           <div className="admin-file-section">
             <h3>All Files in DB</h3>
+            
+            {uploadError && (
+              <div style="ask-error-banner">
+                ⚠ Upload Failed: {uploadError}
+              </div>
+            )}
+
             <form onSubmit={handleUpload} className="file-upload-form">
               <input type="file" onChange={handleFileChange} />
               <button type="submit" disabled={uploading}>
