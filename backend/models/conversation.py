@@ -79,11 +79,11 @@ class ConversationDB:
         return cursor.rowcount > 0
 
     @db_transaction
-    def update_conversation_last_activity(self, conversation_id: int, last_activity: datetime) -> bool:
+    def update_conversation_last_activity(self, conversation_id: int) -> bool:
         cursor = self.conn.cursor()
         cursor.execute(
             "UPDATE conversations SET last_activity=CURRENT_TIMESTAMP WHERE id=?",
-            (conversation_id)
+            (conversation_id,)
         )
         return cursor.rowcount > 0
 

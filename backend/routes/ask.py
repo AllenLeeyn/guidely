@@ -137,8 +137,7 @@ def ask_continue(
         )
 
         db.conversationDB.update_conversation_last_activity(
-            conversation_id,
-            datetime.now(timezone.utc)
+            int(conversation_id),
         )
 
         return qwc
